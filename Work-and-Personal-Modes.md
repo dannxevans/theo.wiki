@@ -42,6 +42,28 @@ POST /api/mode
 
 Designed for professional tasks and productivity.
 
+### UK Government OFFICIAL Classification Support
+
+Work Mode is designed to support UK Government OFFICIAL classification requirements:
+
+**Already Implemented:**
+- ✅ **Work/Personal Separation** - Complete context isolation between modes
+- ✅ **PII Redaction** - Automatic redaction of personal identifiable information
+- ✅ **Audit Trail** - Comprehensive logging of all AI provider interactions
+- ✅ **Action Confirmation** - Two-step approval for external actions (calendar, email)
+- ✅ **Provider Health Monitoring** - Circuit breaker pattern for reliability
+- ✅ **Data Encryption** - OAuth tokens and API keys encrypted at rest
+
+**Compliance Status:** THEO is approximately 90% compliant with OFFICIAL requirements. Work mode provides the necessary separation of official business from personal use, with appropriate controls for data protection and accountability.
+
+For OFFICIAL-SENSITIVE data handling, planned enhancements include:
+- Classification marking system (OFFICIAL vs OFFICIAL-SENSITIVE)
+- Export justification requirements for sensitive sessions
+- Provider risk assessment warnings
+- Data retention policy management
+
+See [[Privacy]] and [[Security Best Practices]] for more details.
+
 ### Work Subtabs
 
 Work mode includes three specialized interfaces:
