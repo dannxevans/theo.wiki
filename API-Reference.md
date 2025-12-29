@@ -801,6 +801,135 @@ Update work subtab configuration.
 
 ---
 
+## 🎙️ Voice
+
+### POST `/api/voice/tts`
+
+Convert text to speech (Text-to-Speech).
+
+**Headers:**
+```
+Authorization: Bearer {token}
+```
+
+**Request:**
+```json
+{
+  "text": "Hello, how can I help you today?",
+  "voice": "alloy",
+  "speed": 1.0,
+  "output_format": "mp3"
+}
+```
+
+**Parameters:**
+- `text` (required): Text to synthesize
+- `voice` (optional): Voice ID (default: "alloy")
+  - Options: `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`
+- `speed` (optional): Playback speed 0.25-4.0 (default: 1.0)
+- `output_format` (optional): Audio format (default: "mp3")
+  - Options: `mp3`, `opus`, `aac`, `flac`
+
+**Response (200 OK):**
+```
+Content-Type: audio/mpeg
+[Binary audio data]
+```
+
+**Errors:**
+- `400` - Missing or invalid parameters
+- `500` - TTS synthesis failed or provider not configured
+
+---
+
+### POST `/api/voice/stt`
+
+Convert speech to text (Speech-to-Text).
+
+**Headers:**
+```
+Authorization: Bearer {token}
+Content-Type: multipart/form-data
+```
+
+**Request (multipart/form-data):**
+```
+audio: [Audio file binary data]
+format: webm
+language: en (optional)
+```
+
+**Parameters:**
+- `audio` (required): Audio file (webm, mp3, wav, m4a)
+- `format` (optional): Audio format (default: "webm")
+- `language` (optional): Language code (e.g., "en", "es", "fr")
+
+**Response (200 OK):**
+```json
+{
+  "text": "Hello, this is a test transcription",
+  "language": "en"
+}
+```
+
+**Errors:**
+- `400` - Missing audio file
+- `500` - Transcription failed or provider not configured
+
+---
+
+### GET `/api/voice/voices`
+
+List available TTS voices.
+
+**Headers:**
+```
+Authorization: Bearer {token}
+```
+
+**Response (200 OK):**
+```json
+{
+  "voices": [
+    {
+      "id": "alloy",
+      "name": "Alloy",
+      "description": "Neutral, balanced voice"
+    },
+    {
+      "id": "echo",
+      "name": "Echo",
+      "description": "Male, clear and articulate"
+    },
+    {
+      "id": "fable",
+      "name": "Fable",
+      "description": "Male, warm and friendly"
+    },
+    {
+      "id": "onyx",
+      "name": "Onyx",
+      "description": "Male, deep and authoritative"
+    },
+    {
+      "id": "nova",
+      "name": "Nova",
+      "description": "Female, energetic and engaging"
+    },
+    {
+      "id": "shimmer",
+      "name": "Shimmer",
+      "description": "Female, soft and gentle"
+    }
+  ]
+}
+```
+
+**Errors:**
+- `500` - Failed to retrieve voices or provider not configured
+
+---
+
 ## 📅 Microsoft 365
 
 ### GET `/api/m365/auth/url`
@@ -1091,6 +1220,6 @@ Tokens expire after 7 days. After expiration, users must re-authenticate.
 
 ---
 
-**Last Updated**: December 28, 2025
+**Last Updated**: December 29, 2025
 
-For implementation details, see [[Architecture]] documentation.
+For implementation details, see [[Architecture]] and [[Voice Features]] documentation.

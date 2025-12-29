@@ -47,7 +47,7 @@ The backend has been refactored into a highly modular architecture:
 ```
 backend/
 ├── app.py                      # Flask app (135 lines, 94% reduction)
-├── routes/                     # 14 modular blueprints
+├── routes/                     # 15 modular blueprints
 │   ├── auth_routes.py          # Authentication
 │   ├── session_routes.py       # Chat sessions
 │   ├── message_routes.py       # Messages
@@ -61,7 +61,8 @@ backend/
 │   ├── settings_routes.py      # System settings
 │   ├── calendar_routes.py      # Calendar operations
 │   ├── confirmation_routes.py  # Action approvals
-│   └── health_routes.py        # Health monitoring
+│   ├── health_routes.py        # Health monitoring
+│   └── voice_routes.py         # Voice TTS/STT
 ├── core/
 │   ├── router.py               # Intent classification
 │   ├── action_router.py        # Action dispatch
@@ -92,6 +93,11 @@ backend/
 │   ├── mock.py                 # Testing provider
 │   ├── openai.py               # OpenAI integration
 │   └── anthropic.py            # Anthropic (streaming)
+├── voice/                      # Voice providers
+│   ├── tts_base.py             # TTS abstract interface
+│   ├── tts_openai.py           # OpenAI TTS provider
+│   ├── stt_base.py             # STT abstract interface
+│   └── stt_openai.py           # OpenAI Whisper provider
 └── actions/                    # Action providers
     ├── base.py                 # Abstract interface
     ├── action_registry.py      # Lifecycle management
@@ -173,6 +179,28 @@ Metrics Tracked:
   - Cost estimation
 ```
 
+#### 5. Voice System (`voice/`)
+
+Modular voice capabilities with provider abstraction:
+
+**Text-to-Speech:**
+- Abstract base interface (`tts_base.py`)
+- OpenAI TTS implementation (`tts_openai.py`)
+- 6 premium voices with speed control (0.25x - 4.0x)
+- MP3, Opus, AAC, FLAC format support
+
+**Speech-to-Text:**
+- Abstract base interface (`stt_base.py`)
+- OpenAI Whisper implementation (`stt_openai.py`)
+- Multi-language transcription support
+- High accuracy (>95%) with verbose JSON response
+
+**Benefits:**
+- Provider-agnostic architecture
+- Easy to add new TTS/STT providers
+- Comprehensive error handling
+- Health monitoring built-in
+
 ---
 
 ## 🎨 Frontend Architecture
@@ -187,7 +215,8 @@ frontend/src/
 │   ├── Login.svelte            # Authentication UI
 │   ├── MessageList.svelte      # Message rendering
 │   ├── Sidebar.svelte          # Session list
-│   └── settings/               # 10 modular components
+│   ├── VoiceControls.svelte    # Voice UI controls
+│   └── settings/               # 11 modular components
 │       ├── SettingsContainer.svelte
 │       ├── GeneralSettings.svelte
 │       ├── IntentsSettings.svelte
@@ -197,7 +226,8 @@ frontend/src/
 │       ├── WorkModeSettings.svelte
 │       ├── PersonalModeSettings.svelte
 │       ├── AccountSettings.svelte
-│       └── HealthMonitorSettings.svelte
+│       ├── HealthMonitorSettings.svelte
+│       └── VoiceSettings.svelte
 ├── lib/
 │   └── api.js                  # REST client (50+ endpoints)
 └── styles/
@@ -509,4 +539,4 @@ Response:
 
 ---
 
-**Last Updated**: December 28, 2025
+**Last Updated**: December 29, 2025

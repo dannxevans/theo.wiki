@@ -17,6 +17,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
+- [[Voice Features]] - Text-to-Speech and Speech-to-Text
 - [[AI Providers]] - Adding and configuring AI providers
 - [[Action Providers]] - External service integrations
 
@@ -59,6 +60,12 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - Circuit breaker pattern for provider health
 - Seamless model switching mid-conversation
 
+### Voice Features
+- **Text-to-Speech**: 6 premium OpenAI voices with speed control
+- **Speech-to-Text**: OpenAI Whisper for accurate transcription
+- **Auto-Read Mode**: Automatically read assistant responses aloud
+- **Voice Controls**: Intuitive UI for recording and playback
+
 ### Microsoft 365 Integration
 - **Calendar**: Read, create, update, delete events
 - **Email**: Read, compose, reply, send with LLM assistance
@@ -94,8 +101,8 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Backend**: Python 3.9+ / Flask / SQLAlchemy
 - **Frontend**: Svelte / Vite
 - **Database**: SQLite with S3 backup support
-- **Tests**: 617 total tests (353 backend + 264 frontend)
-- **Coverage**: 40.54% backend, expanding frontend
+- **Tests**: 655 total tests (391 backend + 264 frontend)
+- **Coverage**: 43.2% backend, expanding frontend
 
 ---
 
@@ -137,6 +144,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: December 28, 2025
+**Last Updated**: December 29, 2025
 
 Navigate using the sidebar or search for specific topics using the search bar above.
