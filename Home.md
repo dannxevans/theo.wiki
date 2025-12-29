@@ -33,10 +33,11 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[AWS ECS Deployment]] - Production deployment on AWS
 - [[Database Backups]] - S3 backup and restore
 
-### Security
+### Security & Compliance
 - [[Authentication]] - Login, sessions, and password management
 - [[Security Best Practices]] - Hardening THEO for production
 - [[Privacy]] - Data storage and privacy considerations
+- [[OFFICIAL Compliance Statement]] - UK Government OFFICIAL classification certification
 
 ---
 
@@ -81,6 +82,7 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - Dual-mode system with separate configurations
 - Work subtabs: Conversation, Code Development, Email Rewrites
 - Mode-specific system prompts and provider preferences
+- **100% UK Government OFFICIAL classification compliant**
 
 ### Action Confirmations
 - Two-step approval workflow for external actions
