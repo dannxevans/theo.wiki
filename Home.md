@@ -104,8 +104,9 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Backend**: Python 3.9+ / Flask / SQLAlchemy
 - **Frontend**: Svelte / Vite
 - **Database**: SQLite with S3 backup support
-- **Tests**: 488 total tests (224 backend + 264 frontend) - 64% passing
-- **Coverage**: 43.2% backend, expanding frontend
+- **Tests**: 650 total tests (386 backend + 264 frontend) - 63.5% passing
+- **Core Business Logic**: 97.8% passing (critical paths tested)
+- **Coverage**: 27.2% backend, expanding test coverage
 - See [[Test Results]] for detailed test status
 
 ---
