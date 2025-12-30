@@ -2,64 +2,120 @@
 
 Comprehensive guide to THEO's testing infrastructure, running tests, and writing new tests.
 
+> **📊 For current test results and failure analysis, see [Test Results](Test-Results.md)**
+
 ---
 
 ## 📊 Test Overview
 
-**Current Status:**
-- **Total Tests**: 655 (391 backend + 264 frontend)
+**Current Status (as of December 30, 2025):**
+- **Total Tests**: 488 (224 backend + 264 frontend)
+- **Passing**: 311 tests (159 backend + 152 frontend)
+- **Success Rate**: 64%
 - **Backend Coverage**: 43.2%
-- **Passing**: 356 tests (207 backend + 149 frontend)
+
+> **Note:** Additional ~100+ route tests exist but cannot run due to import errors. See [Test Results](Test-Results.md#import-errors-3-test-files-unknown-test-count) for details.
 
 ---
 
 ## 🧪 Backend Tests
+
+### Quick Start
+
+```bash
+cd backend
+
+# Run all tests (excluding those with import errors)
+python3 -m pytest -v \
+  --ignore=tests/test_action_router.py \
+  --ignore=tests/test_confirmation_manager.py \
+  --ignore=tests/routes
+
+# Run with coverage
+python3 -m pytest --cov=. --cov-report=html
+
+# View coverage report
+open htmlcov/index.html
+```
 
 ### Running Tests
 
 **All tests:**
 ```bash
 cd backend
-pytest
+python3 -m pytest
 ```
 
 **Specific test file:**
 ```bash
-pytest tests/test_router.py
+python3 -m pytest tests/memory/test_providers.py
 ```
 
 **Specific test:**
 ```bash
-pytest tests/test_router.py::TestRouter::test_classify_intent
+python3 -m pytest tests/memory/test_providers.py::test_upsert_provider_create -v
 ```
 
 **With coverage:**
 ```bash
-pytest --cov=. --cov-report=html
+python3 -m pytest --cov=. --cov-report=html
 open htmlcov/index.html
 ```
 
 **Verbose output:**
 ```bash
-pytest -v
+python3 -m pytest -v
 ```
 
 **Stop on first failure:**
 ```bash
-pytest -x
+python3 -m pytest -x
+```
+
+**Show print statements:**
+```bash
+python3 -m pytest -s
 ```
 
 ### Test Structure
 
 ```
 backend/tests/
-├── test_router.py              # Intent classification
-├── test_context.py             # Context building
-├── test_confirmation.py        # Action confirmations
-├── test_memory_*.py            # Memory operations (12 files)
-├── test_voice_*.py             # Voice features (3 files)
-├── test_auth.py                # Authentication
-└── conftest.py                 # Shared fixtures
+├── core/
+│   └── actions/
+│       ├── test_base_handler.py       # Action handler base class
+│       ├── test_calendar_handlers.py  # Calendar operations
+│       └── test_helpers.py            # Date parsing, utilities
+├── memory/
+│   ├── test_actions.py                # Action persistence
+│   ├── test_intents.py                # Intent management
+│   ├── test_m365.py                   # M365 credentials
+│   ├── test_memories.py               # Structured memory
+│   ├── test_modes.py                  # Work/Personal modes
+│   ├── test_providers.py              # AI provider management
+│   ├── test_service_providers.py      # Service provider registry
+│   ├── test_sessions.py               # Session & conversation
+│   ├── test_store.py                  # Memory store initialization
+│   └── test_users.py                  # User authentication
+├── routes/                            # ⚠️ Cannot import (pytest issue)
+│   ├── test_auth_routes.py
+│   ├── test_calendar_routes.py
+│   ├── test_confirmation_routes.py
+│   ├── test_health_routes.py
+│   ├── test_intent_routes.py
+│   ├── test_m365_routes.py
+│   ├── test_memory_routes.py
+│   ├── test_message_routes.py
+│   ├── test_mode_routes.py
+│   ├── test_provider_routes.py
+│   ├── test_routing_routes.py
+│   ├── test_service_provider_routes.py
+│   ├── test_session_routes.py
+│   └── test_settings_routes.py
+├── test_action_router.py              # ⚠️ Cannot import
+├── test_confirmation_manager.py       # ⚠️ Cannot import
+├── test_voice_routes.py               # Voice TTS/STT
+└── conftest.py                        # Shared fixtures
 ```
 
 ### Writing Backend Tests
@@ -76,12 +132,23 @@ def my_feature():
     """Create feature instance for testing."""
     return MyFeature(config={...})
 
+@pytest.fixture
+def test_user(memory_store):
+    """Create test user (required for user-scoped operations)."""
+    user_id = memory_store.create_user(
+        username="testuser",
+        password_hash="hash123",
+        is_admin=False
+    )
+    return user_id
+
 class TestMyFeature:
     """Test suite for MyFeature."""
 
-    def test_basic_functionality(self, my_feature):
+    def test_basic_functionality(self, my_feature, test_user):
         """Test basic feature operation."""
-        result = my_feature.do_something()
+        # IMPORTANT: Pass user_id for user-scoped operations
+        result = my_feature.do_something(user_id=test_user)
         assert result == expected_value
 
     def test_error_handling(self, my_feature):
@@ -102,7 +169,7 @@ class TestMyFeature:
 @pytest.fixture
 def memory_store():
     """In-memory database for testing."""
-    return MemoryStore(":memory:")
+    return MemoryStore("sqlite:///:memory:")
 
 @pytest.fixture
 def mock_provider():
@@ -110,14 +177,60 @@ def mock_provider():
     return MockProvider()
 
 @pytest.fixture
-def test_user():
-    """Test user account."""
-    return create_test_user()
+def test_user(memory_store):
+    """Test user account with ID."""
+    user_id = memory_store.create_user(
+        username="testuser",
+        password_hash="testhash",
+        is_admin=False
+    )
+    return user_id
 ```
+
+### Important Testing Considerations
+
+**User ID Requirements:**
+Many operations now require `user_id` parameter due to multi-user support:
+
+```python
+# ❌ Old way (will fail)
+memory_store.create_memory(type="fact", key="name", value="Alice")
+
+# ✅ New way (with user_id)
+memory_store.create_memory(
+    user_id=test_user,
+    type="fact",
+    key="name",
+    value="Alice"
+)
+```
+
+**Affected operations:**
+- User authentication & sessions
+- Mode configuration (work/personal)
+- Service providers
+- M365 credentials
+- Actions & confirmations
+- Debug settings
 
 ---
 
 ## 🎨 Frontend Tests
+
+### Quick Start
+
+```bash
+cd frontend
+
+# Run all tests
+npm test
+
+# Run in watch mode
+npm run test:watch
+
+# Run with coverage
+npm run test:coverage
+```
 
 ### Running Tests
 
@@ -130,6 +243,7 @@ npm test
 **With coverage:**
 ```bash
 npm run test:coverage
+open coverage/index.html
 ```
 
 **Watch mode:**
@@ -137,26 +251,35 @@ npm run test:coverage
 npm run test:watch
 ```
 
+**UI mode (interactive):**
+```bash
+npm run test:ui
+```
+
 **Specific test file:**
 ```bash
-npm test -- Chat.test.js
+npm test -- tests/unit/api.test.js
 ```
 
 ### Test Structure
 
 ```
 frontend/tests/
-├── components/
-│   ├── Chat.test.js
-│   ├── Login.test.js
-│   ├── MessageList.test.js
-│   └── settings/
-│       ├── IntentsSettings.test.js
-│       ├── RoutingSettings.test.js
-│       └── ...
-├── lib/
-│   └── api.test.js
-└── setup.js                    # Test configuration
+├── unit/
+│   ├── api.test.js                    # API client functions
+│   └── components/
+│       ├── Chat.test.js               # Chat component
+│       ├── Login.test.js              # Login component
+│       └── settings/
+│           ├── AIProvidersSettings.test.js
+│           ├── GeneralSettings.test.js
+│           ├── HealthMonitorSettings.test.js
+│           ├── IntentsSettings.test.js
+│           └── MemorySettings.test.js
+└── integration/
+    ├── chat-flow.test.js              # E2E chat workflow
+    ├── login-flow.test.js             # E2E login workflow
+    └── settings-flow.test.js          # E2E settings workflow
 ```
 
 ### Writing Frontend Tests
@@ -165,8 +288,14 @@ frontend/tests/
 
 ```javascript
 // tests/components/MyComponent.test.js
-import { render, fireEvent } from '@testing-library/svelte';
-import MyComponent from '../src/components/MyComponent.svelte';
+import { render, fireEvent, cleanup } from '@testing-library/svelte';
+import { afterEach, describe, it, expect } from 'vitest';
+import MyComponent from '../../src/components/MyComponent.svelte';
+
+// IMPORTANT: Always cleanup after each test
+afterEach(() => {
+  cleanup();
+});
 
 describe('MyComponent', () => {
   it('renders correctly', () => {
@@ -186,7 +315,7 @@ describe('MyComponent', () => {
     expect(button).toHaveClass('active');
   });
 
-  it('updates state', async () => {
+  it('updates state', () => {
     const { component } = render(MyComponent);
 
     component.$set({ value: 'new value' });
@@ -196,35 +325,69 @@ describe('MyComponent', () => {
 });
 ```
 
+### Important Testing Considerations
+
+**Always cleanup between tests:**
+
+```javascript
+import { cleanup } from '@testing-library/svelte';
+import { afterEach } from 'vitest';
+
+// CRITICAL: Prevents "Expected container to be an Element" errors
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';  // Extra cleanup for stubborn cases
+});
+```
+
+**Mock API calls:**
+
+```javascript
+import { vi } from 'vitest';
+import * as api from '../../src/lib/api.js';
+
+// Mock API module
+vi.mock('../../src/lib/api.js', () => ({
+  getProviders: vi.fn(() => Promise.resolve([
+    { id: 'openai', name: 'OpenAI', enabled: true }
+  ])),
+  createProvider: vi.fn(() => Promise.resolve({ success: true }))
+}));
+```
+
 ---
 
 ## 🎯 Test Categories
 
 ### Unit Tests
 
-Test individual functions and classes:
+Test individual functions and classes in isolation:
 
 ```python
 def test_classify_intent():
     """Test intent classification logic."""
-    intents = [Intent("coding", ["code", "debug"])]
+    intents = [Intent("coding", ["code", "debug"], priority=90)]
     result = classify_intent("how to debug code", intents)
     assert result.name == "coding"
+    assert result.confidence >= 0.8
 ```
 
 ### Integration Tests
 
-Test component interactions:
+Test component interactions and workflows:
 
 ```python
-def test_routing_with_health():
+def test_routing_with_health(memory_store, provider_registry):
     """Test routing considers provider health."""
-    router = Router(memory, registry)
-    provider = router.select_provider(
-        intent="coding",
-        user_id=1
-    )
-    assert provider.is_healthy()
+    # Create unhealthy provider
+    provider_registry.update_health("openai", status="unhealthy")
+
+    # Router should select alternative
+    router = Router(memory_store, provider_registry)
+    provider = router.select_provider(intent="coding", user_id=1)
+
+    assert provider.id != "openai"
+    assert provider.health_status == "healthy"
 ```
 
 ### API Tests
@@ -232,13 +395,16 @@ def test_routing_with_health():
 Test HTTP endpoints:
 
 ```python
-def test_create_memory_endpoint(client):
+def test_create_memory_endpoint(client, test_user):
     """Test POST /api/memories."""
-    response = client.post('/api/memories', json={
-        'type': 'fact',
-        'key': 'name',
-        'value': 'Alice'
-    })
+    response = client.post('/api/memories',
+        json={
+            'type': 'fact',
+            'key': 'name',
+            'value': 'Alice'
+        },
+        headers={'Authorization': f'Bearer {get_token(test_user)}'}
+    )
     assert response.status_code == 201
     assert response.json['key'] == 'name'
 ```
@@ -250,8 +416,8 @@ Test Svelte components:
 ```javascript
 it('displays messages correctly', () => {
   const messages = [
-    { role: 'user', content: 'Hello' },
-    { role: 'assistant', content: 'Hi there!' }
+    { role: 'user', text: 'Hello', task_type: 'general' },
+    { role: 'assistant', text: 'Hi there!', task_type: 'general' }
   ];
 
   const { getAllByRole } = render(MessageList, {
@@ -263,6 +429,30 @@ it('displays messages correctly', () => {
 });
 ```
 
+### End-to-End Tests
+
+Test complete user workflows:
+
+```javascript
+it('completes login flow', async () => {
+  const { getByLabelText, getByRole } = render(App);
+
+  // Enter credentials
+  await fireEvent.input(getByLabelText('Username'), {
+    target: { value: 'admin' }
+  });
+  await fireEvent.input(getByLabelText('Password'), {
+    target: { value: 'admin' }
+  });
+
+  // Submit
+  await fireEvent.click(getByRole('button', { name: /login/i }));
+
+  // Verify redirect to chat
+  expect(window.location.hash).toBe('#/chat');
+});
+```
+
 ---
 
 ## 📝 Writing Good Tests
@@ -271,44 +461,51 @@ it('displays messages correctly', () => {
 
 **DO:**
 - ✅ Test one thing per test
-- ✅ Use descriptive test names
-- ✅ Arrange-Act-Assert pattern
-- ✅ Test edge cases and errors
-- ✅ Use fixtures for setup
-- ✅ Mock external dependencies
+- ✅ Use descriptive test names (`test_user_authentication_flow` not `test_1`)
+- ✅ Follow Arrange-Act-Assert pattern
+- ✅ Test edge cases and error conditions
+- ✅ Use fixtures for setup and teardown
+- ✅ Mock external dependencies (APIs, databases)
+- ✅ Clean up after tests (especially DOM in frontend)
+- ✅ Include user_id in all user-scoped operations
+- ✅ Test the contract, not the implementation
 
 **DON'T:**
-- ❌ Test implementation details
-- ❌ Make tests depend on each other
-- ❌ Use hardcoded values
-- ❌ Ignore test failures
-- ❌ Skip teardown/cleanup
+- ❌ Test implementation details (internal variables, private methods)
+- ❌ Make tests depend on each other (test order shouldn't matter)
+- ❌ Use hardcoded values (use constants or fixtures)
+- ❌ Ignore test failures ("it works on my machine")
+- ❌ Skip teardown/cleanup (causes cascading failures)
+- ❌ Test external services directly (mock them)
+- ❌ Write tests after bugs appear (write them first - TDD)
 
-### Arrange-Act-Assert
+### Arrange-Act-Assert Pattern
 
 ```python
-def test_memory_creation():
-    # Arrange
-    store = MemoryStore(":memory:")
-    user_id = 1
+def test_memory_creation(memory_store, test_user):
+    # Arrange - Set up test data
+    memory_type = "fact"
+    key = "favorite_color"
+    value = "blue"
 
-    # Act
-    memory_id = store.create_memory(
-        user_id=user_id,
-        type="fact",
-        key="name",
-        value="Alice"
+    # Act - Perform the action
+    memory_id = memory_store.create_memory(
+        user_id=test_user,
+        type=memory_type,
+        key=key,
+        value=value
     )
 
-    # Assert
-    memory = store.get_memory(memory_id)
-    assert memory.key == "name"
-    assert memory.value == "Alice"
+    # Assert - Verify the result
+    memory = memory_store.get_memory(memory_id)
+    assert memory.key == key
+    assert memory.value == value
+    assert memory.type == memory_type
 ```
 
-### Mocking
+### Mocking External APIs
 
-**Mock external APIs:**
+**Backend mocking:**
 
 ```python
 from unittest.mock import Mock, patch
@@ -317,23 +514,42 @@ from unittest.mock import Mock, patch
 def test_provider_call(mock_openai):
     # Setup mock
     mock_client = Mock()
-    mock_client.chat.completions.create.return_value = {
-        'choices': [{'message': {'content': 'response'}}]
-    }
+    mock_client.chat.completions.create.return_value = Mock(
+        choices=[Mock(message=Mock(content='mocked response'))]
+    )
     mock_openai.return_value = mock_client
 
     # Test
-    provider = OpenAIProvider(api_key="test")
+    provider = OpenAIProvider(api_key="test_key")
     result = provider.chat([{"role": "user", "content": "hi"}])
 
-    assert result == "response"
+    assert result == "mocked response"
+```
+
+**Frontend mocking:**
+
+```javascript
+import { vi } from 'vitest';
+
+// Mock fetch globally
+global.fetch = vi.fn(() =>
+  Promise.resolve({
+    ok: true,
+    json: () => Promise.resolve({ success: true })
+  })
+);
+
+// Or mock specific module
+vi.mock('../api.js', () => ({
+  sendMessage: vi.fn(() => Promise.resolve({ text: 'response' }))
+}));
 ```
 
 ---
 
 ## 🚀 Continuous Integration
 
-### GitHub Actions (Future)
+### GitHub Actions (Planned)
 
 ```yaml
 name: Tests
@@ -344,21 +560,41 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - name: Run pytest
+      - uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install dependencies
         run: |
           cd backend
           pip install -r requirements.txt
-          pytest --cov
+
+      - name: Run pytest
+        run: |
+          cd backend
+          pytest -v --cov --ignore=tests/routes
 
   frontend:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v2
-      - name: Run npm tests
+      - uses: actions/checkout@v3
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install dependencies
         run: |
           cd frontend
-          npm install
+          npm ci
+
+      - name: Run tests
+        run: |
+          cd frontend
           npm test
 ```
 
@@ -368,38 +604,39 @@ jobs:
 
 ### Current Coverage
 
-```
-Backend: 43.2%
-- High coverage: Memory, routing, providers
-- Low coverage: M365 integration, actions
-- Zero coverage: Some utility modules
+**Backend: 43.2%**
+- ✅ High coverage: Intents, memories, providers
+- ⚠️ Medium coverage: Sessions, calendar handlers
+- ❌ Low coverage: M365 integration, service providers, routes
 
-Frontend: Expanding
-- Component tests being added
-- Focus on critical user paths
-```
+**Frontend: Growing**
+- ✅ High coverage: API client, core components
+- ❌ Low coverage: Settings components, integration flows
 
 ### Coverage Targets
 
-**Target**: 70% overall coverage
+**Target**: 80% overall coverage
 
 **Priority areas:**
-1. Core routing logic → 80%+
-2. Memory operations → 80%+
-3. Provider integrations → 60%+
-4. API endpoints → 70%+
-5. Critical UI components → 60%+
+1. **Core routing logic** → 90%+ (critical path)
+2. **Memory operations** → 85%+ (data integrity)
+3. **Authentication** → 90%+ (security critical)
+4. **Provider integrations** → 70%+ (external dependencies)
+5. **API endpoints** → 80%+ (user-facing)
+6. **Critical UI components** → 70%+ (Chat, Login, Settings)
 
 ### Viewing Coverage
 
 **Backend:**
 ```bash
-pytest --cov=. --cov-report=html
+cd backend
+python3 -m pytest --cov=. --cov-report=html
 open htmlcov/index.html
 ```
 
 **Frontend:**
 ```bash
+cd frontend
 npm run test:coverage
 open coverage/index.html
 ```
@@ -410,56 +647,129 @@ open coverage/index.html
 
 ### Pytest Debugging
 
-**Print output:**
+**Show print statements:**
 ```bash
-pytest -s  # Show print statements
+pytest -s tests/test_file.py
 ```
 
-**Drop into debugger:**
+**Drop into debugger on failure:**
+```bash
+pytest --pdb
+```
+
+**Drop into debugger immediately:**
 ```python
 import pdb; pdb.set_trace()
 ```
 
-**Run specific test:**
+**Run specific test with full traceback:**
 ```bash
-pytest tests/test_file.py::TestClass::test_method -v
+pytest tests/test_file.py::TestClass::test_method -vv
 ```
 
-### Jest Debugging
-
-**Debug mode:**
+**Show local variables on failure:**
 ```bash
-node --inspect-brk node_modules/.bin/jest --runInBand
+pytest -l
 ```
 
-**Console logging:**
+### Vitest Debugging
+
+**Show console logs:**
+```bash
+npm test -- --reporter=verbose
+```
+
+**Debug in VS Code:**
+
+Add to `.vscode/launch.json`:
+```json
+{
+  "type": "node",
+  "request": "launch",
+  "name": "Debug Tests",
+  "program": "${workspaceFolder}/frontend/node_modules/vitest/vitest.mjs",
+  "args": ["run"],
+  "console": "integratedTerminal"
+}
+```
+
+**Browser debugging:**
+```bash
+npm run test:ui
+```
+
+---
+
+## 🔧 Known Issues & Solutions
+
+### Backend Import Errors
+
+**Problem:** Route tests fail with `ModuleNotFoundError: No module named 'actions.action_registry'`
+
+**Temporary Workaround:**
+```bash
+pytest --ignore=tests/routes --ignore=tests/test_action_router.py
+```
+
+**Permanent Solution (TODO):**
+1. Create `setup.py` or `pyproject.toml`
+2. Install package in editable mode: `pip install -e .`
+
+### Frontend DOM Cleanup Errors
+
+**Problem:** `Expected container to be an Element, a Document or a DocumentFragment but got undefined`
+
+**Solution:** Always add cleanup:
 ```javascript
-it('debugs test', () => {
-  console.log('Debug info:', variable);
-  expect(variable).toBe(expected);
+import { cleanup } from '@testing-library/svelte';
+import { afterEach } from 'vitest';
+
+afterEach(() => {
+  cleanup();
 });
+```
+
+### User ID NULL Constraint Failures
+
+**Problem:** `NOT NULL constraint failed: [table].user_id`
+
+**Solution:** Create and use test user fixture:
+```python
+@pytest.fixture
+def test_user(memory_store):
+    return memory_store.create_user(
+        username="testuser",
+        password_hash="hash",
+        is_admin=False
+    )
 ```
 
 ---
 
 ## 📖 Related Documentation
 
-- [[Contributing]] - Contributing guidelines
-- [[Architecture]] - System architecture
-- [[Local Development]] - Development setup
+- **[Test Results](Test-Results.md)** - Current test status and failures
+- **[Contributing](Contributing.md)** - Development workflow
+- **[Architecture](Architecture.md)** - System design
+- **[API Reference](API-Reference.md)** - Endpoint documentation
+- **[Local Development](Local-Development.md)** - Setup guide
 
 ---
 
-## 🔗 Test Documentation
+## 🔗 External Resources
 
-**Pytest:**
+**Python Testing:**
 - [Pytest Documentation](https://docs.pytest.org/)
-- [pytest-cov](https://pytest-cov.readthedocs.io/)
+- [pytest-cov Coverage](https://pytest-cov.readthedocs.io/)
+- [pytest-mock](https://pytest-mock.readthedocs.io/)
+- [unittest.mock](https://docs.python.org/3/library/unittest.mock.html)
 
-**Jest:**
-- [Jest Documentation](https://jestjs.io/)
-- [Testing Library](https://testing-library.com/docs/svelte-testing-library/intro/)
+**JavaScript Testing:**
+- [Vitest Documentation](https://vitest.dev/)
+- [Testing Library (Svelte)](https://testing-library.com/docs/svelte-testing-library/intro/)
+- [Testing Library Queries](https://testing-library.com/docs/queries/about)
+- [Svelte Testing Recipes](https://svelte.dev/docs/testing)
 
 ---
 
-**Last Updated**: December 29, 2025
+**Last Updated**: December 30, 2025
