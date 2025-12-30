@@ -20,7 +20,7 @@ Complete guide for deploying THEO AI Assistant on AWS using CloudFormation.
 
 THEO's AWS infrastructure uses a modern, scalable, and cost-effective architecture.
 
-**📊 Detailed Architecture Diagram:** See [infrastructure/architecture-diagram.md](https://github.com/dannxevans/theo/blob/main/infrastructure/architecture-diagram.md) for a comprehensive component breakdown with security groups, IAM roles, data flows, and network topology.
+**📊 Detailed Architecture Diagram:** See [[Architecture Diagram]] for a comprehensive component breakdown with security groups, IAM roles, data flows, and network topology.
 
 ### High-Level Architecture
 
@@ -145,9 +145,12 @@ See [M365 Integration Guide](M365_INTEGRATION.md) for setup.
 
 ### 1. Download the CloudFormation Template
 
-The cleaned-up template is located at:
-```
-infrastructure/cloudformation-theo.yaml
+The cleaned-up template is available in the wiki: [[CloudFormation Template]]
+
+You can also download it directly:
+```bash
+# Download from wiki
+curl -o cloudformation-theo.yaml https://raw.githubusercontent.com/wiki/dannxevans/theo/CloudFormation-Template.yaml
 ```
 
 ### 2. Create a Parameters File
@@ -204,12 +207,12 @@ Create `parameters.json`:
 ```bash
 # Validate template
 aws cloudformation validate-template \
-  --template-body file://infrastructure/cloudformation-theo.yaml
+  --template-body file://cloudformation-theo.yaml
 
 # Create stack
 aws cloudformation create-stack \
   --stack-name theo-prod \
-  --template-body file://infrastructure/cloudformation-theo.yaml \
+  --template-body file://cloudformation-theo.yaml \
   --parameters file://parameters.json \
   --capabilities CAPABILITY_NAMED_IAM \
   --region eu-west-2

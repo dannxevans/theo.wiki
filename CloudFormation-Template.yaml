@@ -1,0 +1,708 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "THEO AI Assistant - Complete AWS Infrastructure (ECS Fargate, ALB, EFS, S3, CloudFront)"
+
+# =============================
+# Parameters
+# =============================
+Parameters:
+  EnvironmentName:
+    Type: String
+    Default: "prod"
+    Description: "Environment name (prod, dev, staging)"
+    AllowedValues:
+      - prod
+      - dev
+      - staging
+
+  DomainName:
+    Type: String
+    Default: "app.duckyfuzz.uk"
+    Description: "Domain name for CloudFront distribution"
+
+  CertificateArnCloudFront:
+    Type: String
+    Description: "ACM Certificate ARN in us-east-1 for CloudFront (required for HTTPS)"
+
+  CertificateArnALB:
+    Type: String
+    Description: "ACM Certificate ARN in deployment region for ALB (required for HTTPS)"
+
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: "VPC ID for deployment"
+
+  SubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+    Description: "At least 3 subnets in different AZs for high availability"
+
+  M365ClientId:
+    Type: String
+    Description: "Microsoft 365 OAuth Client ID"
+    Default: ""
+
+  M365TenantId:
+    Type: String
+    Description: "Microsoft 365 Tenant ID"
+    Default: ""
+
+  BackendImage:
+    Type: String
+    Default: "ghcr.io/dannxevans/theo-backend:latest"
+    Description: "Docker image for backend container"
+
+  FrontendImage:
+    Type: String
+    Default: "ghcr.io/dannxevans/theo-frontend:latest"
+    Description: "Docker image for frontend container"
+
+  TaskCpu:
+    Type: String
+    Default: "512"
+    Description: "CPU units for ECS tasks (256, 512, 1024, 2048, 4096)"
+    AllowedValues:
+      - "256"
+      - "512"
+      - "1024"
+      - "2048"
+      - "4096"
+
+  TaskMemory:
+    Type: String
+    Default: "1024"
+    Description: "Memory (MB) for ECS tasks"
+    AllowedValues:
+      - "512"
+      - "1024"
+      - "2048"
+      - "4096"
+      - "8192"
+
+# =============================
+# Resources
+# =============================
+Resources:
+  # =============================
+  # S3 Bucket for Database Backups
+  # =============================
+  DatabaseBackupBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "theo-database-backups-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+            BucketKeyEnabled: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldBackups
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpirationInDays: 7
+
+  # =============================
+  # EFS for Persistent Data Storage
+  # =============================
+  TheoEFS:
+    Type: AWS::EFS::FileSystem
+    Properties:
+      PerformanceMode: generalPurpose
+      Encrypted: true
+      ThroughputMode: elastic
+      FileSystemTags:
+        - Key: Name
+          Value: !Sub "${EnvironmentName}-theo-efs"
+        - Key: Environment
+          Value: !Ref EnvironmentName
+        - Key: aws:elasticfilesystem:default-backup
+          Value: enabled
+
+  EFSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${EnvironmentName}-theo-efs-sg"
+      GroupDescription: "Security group for EFS mount targets"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !Ref ECSSecurityGroup
+          Description: "NFS from ECS tasks"
+      Tags:
+        - Key: Name
+          Value: !Sub "${EnvironmentName}-theo-efs-sg"
+
+  EFSMountTarget1:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref TheoEFS
+      SecurityGroups:
+        - !Ref EFSSecurityGroup
+      SubnetId: !Select [0, !Ref SubnetIds]
+
+  EFSMountTarget2:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref TheoEFS
+      SecurityGroups:
+        - !Ref EFSSecurityGroup
+      SubnetId: !Select [1, !Ref SubnetIds]
+
+  EFSMountTarget3:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref TheoEFS
+      SecurityGroups:
+        - !Ref EFSSecurityGroup
+      SubnetId: !Select [2, !Ref SubnetIds]
+
+  # =============================
+  # EFS Backup Plan
+  # =============================
+  EFSBackupVault:
+    Type: AWS::Backup::BackupVault
+    Properties:
+      BackupVaultName: !Sub "${EnvironmentName}-theo-efs-backup-vault"
+
+  EFSBackupPlan:
+    Type: AWS::Backup::BackupPlan
+    Properties:
+      BackupPlan:
+        BackupPlanName: !Sub "${EnvironmentName}-theo-efs-daily-backup"
+        BackupPlanRule:
+          - RuleName: DailyBackup
+            TargetBackupVault: !Ref EFSBackupVault
+            ScheduleExpression: "cron(0 5 ? * * *)"
+            StartWindowMinutes: 480
+            CompletionWindowMinutes: 10080
+            Lifecycle:
+              DeleteAfterDays: 35
+
+  EFSBackupSelection:
+    Type: AWS::Backup::BackupSelection
+    Properties:
+      BackupPlanId: !Ref EFSBackupPlan
+      BackupSelection:
+        SelectionName: !Sub "${EnvironmentName}-theo-efs-selection"
+        IamRoleArn: !Sub "arn:aws:iam::${AWS::AccountId}:role/aws-service-role/backup.amazonaws.com/AWSServiceRoleForBackup"
+        ListOfTags:
+          - ConditionType: STRINGEQUALS
+            ConditionKey: aws:elasticfilesystem:default-backup
+            ConditionValue: enabled
+
+  # =============================
+  # IAM Roles and Policies
+  # =============================
+  ECSTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${EnvironmentName}-theo-ecs-execution-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Description: "Allows ECS tasks to pull images and write logs"
+
+  ECSTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "${EnvironmentName}-theo-backend-task-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchLogsFullAccess
+      Description: "Allows ECS tasks to access AWS services (S3, SSM, CloudWatch)"
+
+  S3BackupPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: !Sub "${EnvironmentName}-theo-s3-backup-access"
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: TheoDatabaseBackupS3Access
+            Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:ListBucket
+            Resource:
+              - !GetAtt DatabaseBackupBucket.Arn
+              - !Sub "${DatabaseBackupBucket.Arn}/*"
+      Roles:
+        - !Ref ECSTaskRole
+
+  # =============================
+  # Security Groups
+  # =============================
+  ALBSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${EnvironmentName}-theo-alb-sg"
+      GroupDescription: "Security group for Application Load Balancer"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: 0.0.0.0/0
+          Description: "HTTP from anywhere"
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          CidrIp: 0.0.0.0/0
+          Description: "HTTPS from anywhere"
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+          Description: "Allow all outbound"
+      Tags:
+        - Key: Name
+          Value: !Sub "${EnvironmentName}-theo-alb-sg"
+
+  ECSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: !Sub "${EnvironmentName}-theo-ecs-sg"
+      GroupDescription: "Security group for ECS tasks"
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 1066
+          ToPort: 1066
+          SourceSecurityGroupId: !Ref ALBSecurityGroup
+          Description: "Backend from ALB"
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourceSecurityGroupId: !Ref ALBSecurityGroup
+          Description: "Frontend from ALB"
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+          Description: "Allow all outbound"
+      Tags:
+        - Key: Name
+          Value: !Sub "${EnvironmentName}-theo-ecs-sg"
+
+  # =============================
+  # Application Load Balancer
+  # =============================
+  ApplicationLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub "${EnvironmentName}-theo-alb"
+      Type: application
+      Scheme: internet-facing
+      IpAddressType: ipv4
+      Subnets: !Ref SubnetIds
+      SecurityGroups:
+        - !Ref ALBSecurityGroup
+      LoadBalancerAttributes:
+        - Key: idle_timeout.timeout_seconds
+          Value: "600"
+        - Key: routing.http2.enabled
+          Value: "true"
+        - Key: deletion_protection.enabled
+          Value: "false"
+      Tags:
+        - Key: Name
+          Value: !Sub "${EnvironmentName}-theo-alb"
+
+  # Backend Target Group
+  BackendTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub "${EnvironmentName}-theo-backend-tg"
+      Port: 1066
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: !Ref VpcId
+      HealthCheckEnabled: true
+      HealthCheckPath: /health
+      HealthCheckProtocol: HTTP
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher:
+        HttpCode: "200"
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: "30"
+        - Key: stickiness.enabled
+          Value: "true"
+        - Key: stickiness.type
+          Value: lb_cookie
+        - Key: stickiness.lb_cookie.duration_seconds
+          Value: "86400"
+
+  # Frontend Target Group
+  FrontendTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub "${EnvironmentName}-theo-frontend-tg"
+      Port: 80
+      Protocol: HTTP
+      TargetType: ip
+      VpcId: !Ref VpcId
+      HealthCheckEnabled: true
+      HealthCheckPath: /
+      HealthCheckProtocol: HTTP
+      HealthCheckIntervalSeconds: 30
+      HealthCheckTimeoutSeconds: 5
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher:
+        HttpCode: "200"
+      TargetGroupAttributes:
+        - Key: deregistration_delay.timeout_seconds
+          Value: "30"
+
+  # HTTP Listener (redirect to HTTPS)
+  HTTPListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ApplicationLoadBalancer
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: redirect
+          RedirectConfig:
+            Protocol: HTTPS
+            Port: "443"
+            StatusCode: HTTP_301
+
+  # HTTPS Listener
+  HTTPSListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ApplicationLoadBalancer
+      Port: 443
+      Protocol: HTTPS
+      SslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+      Certificates:
+        - CertificateArn: !Ref CertificateArnALB
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref FrontendTargetGroup
+
+  # Backend Routing Rule (/api/*)
+  BackendListenerRule:
+    Type: AWS::ElasticLoadBalancingV2::ListenerRule
+    Properties:
+      ListenerArn: !Ref HTTPSListener
+      Priority: 1
+      Conditions:
+        - Field: path-pattern
+          PathPatternConfig:
+            Values:
+              - /api/*
+      Actions:
+        - Type: forward
+          TargetGroupArn: !Ref BackendTargetGroup
+
+  # =============================
+  # CloudWatch Logs
+  # =============================
+  BackendLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/ecs/${EnvironmentName}-theo-backend"
+      RetentionInDays: 7
+
+  FrontendLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/ecs/${EnvironmentName}-theo-frontend"
+      RetentionInDays: 7
+
+  # =============================
+  # ECS Cluster
+  # =============================
+  ECSCluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub "${EnvironmentName}-theo"
+      CapacityProviders:
+        - FARGATE
+        - FARGATE_SPOT
+
+  # =============================
+  # ECS Task Definitions
+  # =============================
+  BackendTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub "${EnvironmentName}-theo-backend"
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: !Ref TaskCpu
+      Memory: !Ref TaskMemory
+      ExecutionRoleArn: !GetAtt ECSTaskExecutionRole.Arn
+      TaskRoleArn: !GetAtt ECSTaskRole.Arn
+      Volumes:
+        - Name: theo-data
+          EFSVolumeConfiguration:
+            FilesystemId: !Ref TheoEFS
+            RootDirectory: /
+            TransitEncryption: ENABLED
+      ContainerDefinitions:
+        - Name: backend
+          Image: !Ref BackendImage
+          Essential: true
+          PortMappings:
+            - ContainerPort: 1066
+              Protocol: tcp
+          Environment:
+            - Name: ENV
+              Value: !Ref EnvironmentName
+            - Name: PORT
+              Value: "1066"
+            - Name: THEO_S3_BACKUP_BUCKET
+              Value: !Ref DatabaseBackupBucket
+            - Name: THEO_S3_BACKUP_KEY
+              Value: theo/theo.db
+            - Name: M365_CLIENT_ID
+              Value: !Ref M365ClientId
+            - Name: M365_TENANT_ID
+              Value: !Ref M365TenantId
+          MountPoints:
+            - SourceVolume: theo-data
+              ContainerPath: /app/backend/data
+              ReadOnly: false
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref BackendLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+
+  FrontendTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub "${EnvironmentName}-theo-frontend"
+      NetworkMode: awsvpc
+      RequiresCompatibilities:
+        - FARGATE
+      Cpu: !Ref TaskCpu
+      Memory: !Ref TaskMemory
+      ExecutionRoleArn: !GetAtt ECSTaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: frontend
+          Image: !Ref FrontendImage
+          Essential: true
+          PortMappings:
+            - ContainerPort: 80
+              Protocol: tcp
+          Environment:
+            - Name: VITE_API_URL
+              Value: /api
+            - Name: THEO_BACKEND_HOST
+              Value: !GetAtt ApplicationLoadBalancer.DNSName
+            - Name: THEO_BACKEND_PORT
+              Value: "443"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref FrontendLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ecs
+
+  # =============================
+  # ECS Services
+  # =============================
+  BackendService:
+    Type: AWS::ECS::Service
+    DependsOn:
+      - HTTPSListener
+      - BackendListenerRule
+    Properties:
+      ServiceName: !Sub "${EnvironmentName}-theo-backend"
+      Cluster: !Ref ECSCluster
+      TaskDefinition: !Ref BackendTaskDefinition
+      DesiredCount: 1
+      LaunchType: FARGATE
+      PlatformVersion: LATEST
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: !Ref SubnetIds
+          SecurityGroups:
+            - !Ref ECSSecurityGroup
+      LoadBalancers:
+        - ContainerName: backend
+          ContainerPort: 1066
+          TargetGroupArn: !Ref BackendTargetGroup
+      HealthCheckGracePeriodSeconds: 60
+      DeploymentConfiguration:
+        MaximumPercent: 200
+        MinimumHealthyPercent: 100
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
+
+  FrontendService:
+    Type: AWS::ECS::Service
+    DependsOn: HTTPSListener
+    Properties:
+      ServiceName: !Sub "${EnvironmentName}-theo-frontend"
+      Cluster: !Ref ECSCluster
+      TaskDefinition: !Ref FrontendTaskDefinition
+      DesiredCount: 1
+      LaunchType: FARGATE
+      PlatformVersion: LATEST
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets: !Ref SubnetIds
+          SecurityGroups:
+            - !Ref ECSSecurityGroup
+      LoadBalancers:
+        - ContainerName: frontend
+          ContainerPort: 80
+          TargetGroupArn: !Ref FrontendTargetGroup
+      HealthCheckGracePeriodSeconds: 60
+      DeploymentConfiguration:
+        MaximumPercent: 200
+        MinimumHealthyPercent: 100
+        DeploymentCircuitBreaker:
+          Enable: true
+          Rollback: true
+
+  # =============================
+  # CloudFront Distribution
+  # =============================
+  CloudFrontDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub "THEO AI - ${EnvironmentName}"
+        Aliases:
+          - !Ref DomainName
+        Origins:
+          - Id: ALBOrigin
+            DomainName: !GetAtt ApplicationLoadBalancer.DNSName
+            CustomOriginConfig:
+              HTTPPort: 80
+              HTTPSPort: 443
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols:
+                - TLSv1.2
+              OriginKeepaliveTimeout: 60
+              OriginReadTimeout: 60
+        DefaultCacheBehavior:
+          TargetOriginId: ALBOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+            - PUT
+            - POST
+            - PATCH
+            - DELETE
+          CachedMethods:
+            - GET
+            - HEAD
+          Compress: true
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+        CacheBehaviors:
+          - PathPattern: /api/*
+            TargetOriginId: ALBOrigin
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+              - PUT
+              - POST
+              - PATCH
+              - DELETE
+            Compress: false
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: 216adef6-5c7f-47e4-b989-5492eafa07d3
+        ViewerCertificate:
+          AcmCertificateArn: !Ref CertificateArnCloudFront
+          MinimumProtocolVersion: TLSv1.2_2021
+          SslSupportMethod: sni-only
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_100
+
+# =============================
+# Outputs
+# =============================
+Outputs:
+  ALBDNSName:
+    Description: "Application Load Balancer DNS Name"
+    Value: !GetAtt ApplicationLoadBalancer.DNSName
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-alb-dns"
+
+  CloudFrontDomain:
+    Description: "CloudFront Distribution Domain"
+    Value: !GetAtt CloudFrontDistribution.DomainName
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-cloudfront-domain"
+
+  CloudFrontDistributionId:
+    Description: "CloudFront Distribution ID"
+    Value: !Ref CloudFrontDistribution
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-cloudfront-id"
+
+  S3BackupBucket:
+    Description: "S3 Bucket for Database Backups"
+    Value: !Ref DatabaseBackupBucket
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-backup-bucket"
+
+  EFSFileSystemId:
+    Description: "EFS File System ID for Persistent Storage"
+    Value: !Ref TheoEFS
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-efs-id"
+
+  ECSClusterName:
+    Description: "ECS Cluster Name"
+    Value: !Ref ECSCluster
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-cluster"
+
+  BackendServiceName:
+    Description: "Backend ECS Service Name"
+    Value: !GetAtt BackendService.Name
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-backend-service"
+
+  FrontendServiceName:
+    Description: "Frontend ECS Service Name"
+    Value: !GetAtt FrontendService.Name
+    Export:
+      Name: !Sub "${EnvironmentName}-theo-frontend-service"
