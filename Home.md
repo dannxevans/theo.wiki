@@ -31,7 +31,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 ### Deployment
 - [[Local Development]] - Running THEO locally
 - [[Docker Deployment]] - Containerized deployment
-- [[AWS ECS Deployment]] - Production deployment on AWS
+- [[AWS Infrastructure]] - Complete AWS deployment with CloudFormation
 - [[Database Backups]] - S3 backup and restore
 
 ### Security & Compliance
