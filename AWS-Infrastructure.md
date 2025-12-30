@@ -18,7 +18,11 @@ Complete guide for deploying THEO AI Assistant on AWS using CloudFormation.
 
 ## Architecture Overview
 
-THEO's AWS infrastructure uses a modern, scalable, and cost-effective architecture:
+THEO's AWS infrastructure uses a modern, scalable, and cost-effective architecture.
+
+**📊 Detailed Architecture Diagram:** See [infrastructure/architecture-diagram.md](https://github.com/dannxevans/theo/blob/main/infrastructure/architecture-diagram.md) for a comprehensive component breakdown with security groups, IAM roles, data flows, and network topology.
+
+### High-Level Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
