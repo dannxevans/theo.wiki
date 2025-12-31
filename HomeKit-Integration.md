@@ -222,7 +222,7 @@ HomeKit commands use two Siri patterns:
 
 ### Command Validation
 
-- **Length limits**: 1-1000 characters
+- **Length limits**: 1-256 characters (HomeKit Accessory Protocol limit)
 - **Pattern detection**: Blocks XSS, JavaScript injection attempts
 - **Sanitization**: Removes null bytes, excessive whitespace
 - **Logging**: Suspicious patterns logged for review
