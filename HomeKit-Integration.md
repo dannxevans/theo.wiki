@@ -96,22 +96,30 @@ cd backend
 python3 migrations/009_add_homekit_pairings.py
 ```
 
-### 3. Enable in Configuration
+### 3. Configure (Optional)
 
-Set environment variables:
+HomeKit integration is always available. Optionally configure via environment variables:
 
 ```bash
-export HOMEKIT_ENABLED=true
+# Auto-start HomeKit server on backend startup (optional, default: false)
+export HOMEKIT_AUTOSTART=true
+
+# Custom port (optional, default: 51826)
 export HOMEKIT_PORT=51826
+
+# Custom state file location (optional, default: data/homekit_state.json)
+export HOMEKIT_STATE_FILE=data/homekit_state.json
 ```
 
 Or in `.env` file:
 
 ```
-HOMEKIT_ENABLED=true
+HOMEKIT_AUTOSTART=true
 HOMEKIT_PORT=51826
 HOMEKIT_STATE_FILE=data/homekit_state.json
 ```
+
+**Note:** If `HOMEKIT_AUTOSTART` is not set, you can start/stop the HomeKit server manually from the Settings → Integrations page.
 
 ### 4. Start THEO
 
