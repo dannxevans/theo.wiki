@@ -85,24 +85,15 @@ pip install 'HAP-python[QRCode]>=5.0.0'
 Run the HomeKit pairing table migration:
 
 ```bash
-python -c "from core.memory.schema import create_schema; from core.memory.memory_store import MemoryStore; store = MemoryStore(); create_schema(store.meta); store.meta.create_all(store.engine)"
+cd backend
+python3 migrations/run_migrations.py
 ```
 
-Or manually add the table:
+Or run the specific migration:
 
-```sql
-CREATE TABLE homekit_pairings (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    pairing_id TEXT NOT NULL UNIQUE,
-    device_name TEXT,
-    pairing_code TEXT,
-    is_active BOOLEAN DEFAULT 1,
-    last_used_at DATETIME,
-    request_count INTEGER DEFAULT 0,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-);
+```bash
+cd backend
+python3 migrations/009_add_homekit_pairings.py
 ```
 
 ### 3. Enable in Configuration
@@ -152,12 +143,13 @@ Port: 51826
 
 ### 6. Link Pairing to Account
 
-After pairing, link to your THEO account:
+After pairing, manage your HomeKit integration:
 
 1. Open THEO web UI
-2. Go to **Settings** → **HomeKit**
-3. Find your pairing
-4. Click **Link to Account**
+2. Go to **Settings** → **Accounts** → **Integrations**
+3. Scroll down to **HomeKit Integration** section
+4. View your active pairings and server status
+5. Create additional pairings or manage existing ones
 
 ## Usage
 
