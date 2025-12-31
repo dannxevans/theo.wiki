@@ -81,12 +81,62 @@ Navigate to **Settings → Intents**:
    - **Description**: Human-readable description
 3. Click **"Save"**
 
-**Built-in Intents:**
+**Intent Types:**
+
+THEO supports two types of intents:
+
+1. **LLM Routing Intents** (`is_action=False`)
+   - Route to LLM providers (OpenAI, Anthropic, etc.)
+   - Fully customizable via Settings → Intents
+   - Examples: `general`, `coding`, `research`
+
+2. **Action Intents** (`is_action=True`) - *New in v1.5.0*
+   - Route to action providers (M365, Calendar, Email)
+   - Keywords can be customized, but routing is predefined
+   - Examples: `calendar_view`, `email_inbox`, `task_management`
+
+**Built-in LLM Routing Intents:**
 - `general` - Default fallback intent
 - `coding` - Code-related queries
 - `research` - Research and information gathering
-- `email` - Email composition and management
-- `calendar` - Calendar operations
+- `system` - Lightweight background tasks (email summarization, etc.)
+
+**Built-in Action Intents:** (*Issues #115, #117*)
+- `calendar_view` - View upcoming calendar events
+- `calendar_create` - Create new calendar events
+- `email_inbox` - View recent emails from inbox
+- `email_search` - Search emails by sender/subject/content
+- `email_compose` - Compose and send new emails
+- `email_reply` - Reply to or forward emails
+- `contact_lookup` - Find contact information
+- `task_management` - View, create, and manage tasks
+
+**System Intent:** (*Issue #117*)
+
+The `system` intent routes lightweight background tasks (email summarization, calendar extraction) to a cost-effective LLM provider:
+- Visible in **Settings → Routing** (not in Intents list)
+- Configure which provider handles system tasks
+- Useful for routing to cheaper models like GPT-4o Mini
+
+### Customizing Action Intents
+
+Action intents have predefined routing to their respective action providers, but you can still customize their keyword triggers:
+
+Navigate to **Settings → Intents**:
+
+1. Find the action intent you want to customize (e.g., `calendar_view`, `email_inbox`)
+2. Click **"Edit"**
+3. Update the **Keywords** field to match your preferred trigger words
+4. Click **"Save"**
+
+**Example customizations:**
+```
+calendar_view: "calendar, schedule, meetings, events, appointments"
+email_inbox: "email, inbox, messages, mail, unread"
+task_management: "tasks, todos, to-do, checklist, reminders"
+```
+
+**Note**: You cannot change the provider routing for action intents - they always route to their designated action provider (M365, Email, etc.). Only LLM routing intents can have custom provider routing rules.
 
 ### Creating Routing Rules
 
@@ -94,7 +144,7 @@ Navigate to **Settings → Routing**:
 
 1. Click **"Add Routing Rule"**
 2. Select:
-   - **Intent**: Which intent to route
+   - **Intent**: Which intent to route (LLM routing intents only)
    - **Provider**: Which AI provider to use
 3. Click **"Save"**
 
@@ -102,8 +152,8 @@ Navigate to **Settings → Routing**:
 ```
 coding → anthropic-sonnet-4.5
 research → openai-gpt-4
-email → openai-gpt-4 (better at formal writing)
 general → anthropic-sonnet-4.5
+system → openai-gpt-4o-mini (cost-effective for background tasks)
 ```
 
 ### Forcing a Provider

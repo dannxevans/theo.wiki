@@ -10,7 +10,8 @@ THEO now includes a simple, secure authentication system designed for single-use
 - **Password Management**: Change password functionality in Settings
 - **Default Admin Account**: Pre-configured `admin` user for first-time setup
 - **Password Reset**: Command-line utility for recovering lost passwords
-- **7-Day Sessions**: Authentication tokens valid for 7 days
+- **Configurable Session Timeout**: User-configurable session duration (default 7 days)
+- **Automatic Inactivity Logout**: Sessions expire after configured timeout period (*Issue #116*)
 - **Secure Password Hashing**: SHA-256 with random salt
 
 ## Default Credentials
@@ -41,6 +42,7 @@ Two new tables support authentication:
 - `user_id` (foreign key to users)
 - `created_at`
 - `expires_at`
+- `last_activity_at` (tracks user activity for inactivity timeout)
 
 ### Authentication Flow
 
@@ -49,17 +51,37 @@ Two new tables support authentication:
    - Server verifies credentials
    - Server generates secure session token
    - Token stored in browser localStorage
-   - Token valid for 7 days
+   - Token valid for user-configured duration (default 7 days)
+   - `last_activity_at` initialized to current time
 
 2. **Session Verification** (`GET /api/auth/verify`):
    - Client sends token in `Authorization: Bearer <token>` header
    - Server validates token and expiration
+   - Server checks inactivity timeout (time since `last_activity_at`)
+   - Updates `last_activity_at` to current time on valid requests
    - Returns user info if valid
+   - Returns invalid if session expired or inactive too long
 
 3. **Logout** (`POST /api/auth/logout`):
    - Client sends token
    - Server deletes session from database
    - Client clears localStorage
+
+### Session Timeout Configuration
+
+Users can configure their session timeout duration in **Settings → Account → Session Timeout**:
+
+- **Default**: 7 days
+- **Options**: Custom duration (e.g., 1 hour, 24 hours, 30 days)
+- **Inactivity Tracking**: Sessions automatically expire after the configured timeout period of inactivity
+- **Activity Updates**: Each API request updates the `last_activity_at` timestamp, resetting the inactivity timer
+
+**How it works**:
+1. User configures preferred session timeout in Account Settings
+2. On login, session is created with `expires_at` set to now + timeout duration
+3. Each authenticated request updates `last_activity_at`
+4. If current time > `last_activity_at` + timeout duration, session is considered expired
+5. User must re-authenticate after inactivity timeout
 
 ### Password Security
 
@@ -350,9 +372,12 @@ User accounts are stored in the same `theo.db` SQLite database, so they're autom
 
 ### Session expires unexpectedly
 
-- Sessions last 7 days
+- Sessions last for the configured timeout duration (default 7 days)
+- Sessions also expire after inactivity timeout period
+- Check your session timeout setting in **Settings → Account**
 - Check system time on server (session expiration is UTC-based)
-- Verify the `auth_sessions` table has the correct `expires_at` value
+- Verify the `auth_sessions` table has the correct `expires_at` and `last_activity_at` values
+- Each API request resets the inactivity timer by updating `last_activity_at`
 
 ### Can't login after deployment
 
