@@ -183,7 +183,52 @@ Current migrations in `run_migrations.py`:
 
 ## 🚀 Recent Major Features
 
-### 1. Fallback Provider Support (Migration 009)
+### 1. Context-Aware Planning (Issue #160) - January 2026
+Enriches calendar events with real-time weather and traffic data, plus LLM summarization.
+
+**Features:**
+- Weather enrichment via OpenWeather API (temperature, conditions)
+- Traffic estimates via HERE API (duration, delays from home/work locations)
+- Smart LLM summarization using System provider for natural language responses
+- Dynamic attribution showing which AI model was used for summarization
+
+**Flow:**
+1. User asks: "What's on my calendar tomorrow?"
+2. System fetches calendar events from M365
+3. For each event with location:
+   - Parse city from full address (e.g., "Colgate Ln, Salford, England, M5 3LZ, GB" → "Salford, GB")
+   - Fetch weather forecast for event time
+   - Calculate traffic from home/work location to event location
+4. Pass enriched events to System LLM provider (respects routing preferences)
+5. LLM generates conversational summary with practical advice
+6. Display with proper attribution (e.g., "via Grok-4 · xAI · Summarise calendar")
+
+**Key Files:**
+- `backend/core/planning_service.py` - Enrichment orchestration, location fact retrieval
+- `backend/core/weather_service.py` - OpenWeather integration
+- `backend/core/traffic_service.py` - HERE routing API integration
+- `backend/core/actions/calendar_handlers.py` - Calendar query handling, LLM summarization
+- `backend/core/actions/helpers.py` - Event formatting with weather/traffic icons
+- `backend/core/provider_registry.py` - `get_system_provider()` for routing preferences
+- `frontend/src/components/Chat.svelte` - Display formatting with metadata support
+
+**Database Dependencies:**
+- `memories` table with `type='fact'` for home/work locations (stored as `user_id='local'`)
+- `routing_preferences` table with `task_category='system'` for LLM routing
+- `service_providers` table for M365 integration
+- Settings: OpenWeather API key, HERE API key
+
+**Example Output:**
+```
+You've got Work at 9:00 AM on Colgate Ln in Salford, then Gym at 6:00 PM.
+It'll be chilly (~6.6°C) with scattered clouds this morning, so dress warm,
+and your drive is about 56 minutes with ~5 minutes of traffic delay—leave
+a little extra time to be safe.
+
+via Grok-4 · xAI · Summarise calendar
+```
+
+### 2. Fallback Provider Support (Migration 009)
 - Users can configure a fallback provider per intent
 - Router automatically switches to fallback when primary is unhealthy
 - UI: Primary + Fallback dropdowns in Routing Settings
@@ -193,7 +238,7 @@ Current migrations in `run_migrations.py`:
 - `backend/core/router.py` - Fallback selection logic
 - `frontend/src/components/settings/RoutingSettings.svelte` - Fallback UI
 
-### 2. Circuit Breaker Cooldown (Migration 010)
+### 3. Circuit Breaker Cooldown (Migration 010)
 - Configurable cooldown period per provider (1-1440 minutes, default: 60)
 - After cooldown, circuit breaker enters "half-open" state and retries
 - Prevents permanent provider blacklisting
@@ -203,7 +248,7 @@ Current migrations in `run_migrations.py`:
 - `backend/core/router.py` - Half-open state logic
 - `frontend/src/components/settings/AIProvidersSettings.svelte` - Cooldown config
 
-### 3. TTS Text Chunking
+### 4. TTS Text Chunking
 - OpenAI TTS has 4096 character limit
 - Automatically chunks long text at sentence boundaries
 - Concatenates audio chunks seamlessly
@@ -211,7 +256,7 @@ Current migrations in `run_migrations.py`:
 **Key Files:**
 - `backend/voice/tts_openai.py` - `_chunk_text()` and updated `synthesize()`
 
-### 4. Automatic Database Migrations
+### 5. Automatic Database Migrations
 - Docker entrypoint now runs migrations on startup
 - Skips migrations if database doesn't exist yet
 - Migrations run automatically on AWS ECS deployments
@@ -224,30 +269,50 @@ Current migrations in `run_migrations.py`:
 
 ## 🐛 Common Gotchas
 
-### 1. User ID: "local" vs "1"
-- Local development uses `user_id = "local"`
-- Production with auth uses `user_id = "1"` (or actual user ID)
-- Router defaults to `"local"` if no user context
+### 1. User ID: "local" vs "1" (CRITICAL)
+- **Memory/Facts storage**: Always uses `user_id = "local"` (string) in database
+- **API context**: May pass `user_id = 1` (integer) in function calls
+- **Router defaults**: Uses `"local"` if no user context
+- **Common mistake**: Calling `get_memories(int(user_id))` will fail - use `get_memories('local')` for facts
+- **Check database first**: Before implementing, query the database to see how data is actually stored
 
-### 2. Routing Preferences Structure Change
+### 2. Provider Class Names vs Import Paths
+- **Import path**: `from providers.gemini import GoogleProvider` (NOT GeminiProvider)
+- **Provider types**: `google`, `openai`, `anthropic`, `grok` (lowercase in configs)
+- **Class names**: `GoogleProvider`, `OpenAIProvider`, `AnthropicProvider`, `GrokProvider`
+- **Always check**: Look at actual provider files before importing
+
+### 3. Provider API Patterns
+- **Correct method**: `provider.chat(system=..., messages=[...])`
+- **NOT**: `provider.generate()` (doesn't exist on all providers)
+- **Pattern to follow**: Look at email handlers for correct LLM usage patterns
+- **API keys**: Extract from config dict: `api_key = config.get("api_key")`, don't pass entire dict
+
+### 4. Routing Preferences Structure Change
 - Old: `{intent: provider_id}`
 - New: `{intent: {provider_id: "...", fallback_provider_id: "..."}}`
 - Some older code may still expect string format
 
-### 3. Migration System
+### 5. Migration System
 - **DO NOT** add table creation migrations to `run_migrations.py`
 - SQLAlchemy `create_all()` handles initial tables
 - Only add **ALTER TABLE** migrations (009+)
 
-### 4. Circuit Breaker State
+### 6. Circuit Breaker State
 - `circuit_breaker_open=True` doesn't mean permanent failure
 - Check `circuit_breaker_opened_at` + `cooldown_minutes` for auto-retry
 - Half-open state allows single retry after cooldown
 
-### 5. AWS Database Persistence
+### 7. AWS Database Persistence
 - Database restored from S3 before container starts
 - Migrations run AFTER S3 restore
 - No S3 restore code in repo (handled at infrastructure level)
+
+### 8. Frontend Display Formatting
+- Backend sends `provider`, `model`, `task_type`, `metadata`
+- Frontend `formatModelDisplay()` parses these to create display strings
+- For custom displays, add metadata fields (e.g., `llm_provider_name`, `llm_provider_type`)
+- Frontend checks metadata first before falling back to pattern matching
 
 ---
 
@@ -309,6 +374,56 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 - [Configuration Guide](Configuration.md)
 - [Testing Guide](Testing-Guide.md)
 - [AWS Deployment](AWS-ECS-Deployment.md)
+
+---
+
+## 💡 Lessons Learned & Best Practices
+
+### Investigation Before Implementation
+1. **Check the database first**: Use SQLite queries to see how data is actually stored
+   - Example: `user_id` is stored as `'local'` (string), not `1` (integer)
+2. **Look at existing patterns**: Find similar implementations before writing new code
+   - Email handlers show correct LLM usage patterns
+   - Check imports in existing files before assuming class names
+3. **Read actual provider code**: Don't assume method names or signatures
+   - Providers use `.chat()`, not `.generate()`
+   - API keys must be extracted from config dicts
+
+### Debugging Workflow
+1. **Read log messages carefully**: They often contain the exact error
+   - "Got 0 fact memories" → check user_id parameter
+   - "cannot import name" → check actual class name in provider file
+2. **Verify assumptions**: If something isn't working, check your assumptions
+   - Which provider is being used? (Check routing preferences)
+   - What data exists? (Query the database)
+3. **Follow the data flow**: Trace through the entire path
+   - User query → Intent classification → Action handler → Provider → Response formatting
+
+### Code Organization
+1. **Return tuples for complex data**: When a function needs to return both data and metadata
+   - Example: `return (summary_text, provider_info)` instead of just text
+2. **Initialize variables early**: Prevent "referenced before assignment" errors
+   - Set `llm_provider_info = None` before conditional blocks
+3. **Use metadata for UI customization**: Don't overload existing fields
+   - Add `metadata.llm_provider_name` instead of changing `provider` field meaning
+
+### Testing Strategy
+1. **Fix errors one at a time**: Don't batch changes - run tests between fixes
+2. **Read test expectations**: Failed assertions show what behavior is expected
+3. **Check for variable scope issues**: Initialization in wrong scope is common error
+
+### Attribution & Transparency
+1. **Only show AI attribution when AI was actually used**:
+   - LLM summarization → "via Grok-4 · xAI · Summarise calendar"
+   - No LLM (direct action) → "via Action Router · Read calendar"
+2. **Map provider types to company names**: Create explicit mappings
+   - "grok" → "xAI", "openai" → "OpenAI", etc.
+3. **Use metadata for custom displays**: Frontend can check metadata before pattern matching
+
+### Performance Considerations
+1. **Don't make assumptions about API costs**: Check with user before using expensive APIs
+2. **Respect routing preferences**: Use configured System provider, not first available
+3. **Cache when appropriate**: Calendar events cache reduces API calls
 
 ---
 

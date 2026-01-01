@@ -71,7 +71,8 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Voice Controls**: Intuitive UI for recording and playback
 
 ### Microsoft 365 Integration
-- **Calendar**: Read, create, update, delete events
+- **Calendar**: Read, create, update, delete events with context-aware enrichment
+- **Context-Aware Planning**: Real-time weather and traffic data for calendar events
 - **Email**: Read, compose, reply, send with LLM assistance
 - **OAuth 2.0**: Secure authentication with automatic token refresh
 
@@ -151,6 +152,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: December 30, 2025
+**Last Updated**: January 1, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.
