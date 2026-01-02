@@ -30,6 +30,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 ### Development
 - [[API Reference]] - Complete REST API documentation
 - [[Message Footer Attribution]] - How provider/model footers are constructed and displayed
+- [[Debug Console]] - Real-time and historical log viewer for debugging (NEW)
 - [[Testing Guide]] - Running and writing tests
 - [[Test Results]] - Current test status and failure analysis
 - [[Contributing]] - How to contribute to THEO
@@ -148,8 +149,8 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Backend**: Python 3.9+ / Flask / SQLAlchemy
 - **Frontend**: Svelte / Vite
 - **Database**: SQLite with S3 backup support
-- **Tests**: 667 backend tests passing (1 skipped) - Python 3.9, 3.10, 3.11, 3.12
-- **Coverage**: 67% backend coverage
+- **Tests**: 692 backend tests passing (1 skipped) - 99.86% success rate
+- **Coverage**: 50.27% backend coverage
 - **Frontend Tests**: Removed (were causing more issues than value)
 - See [[Test Results]] for detailed test status
 
