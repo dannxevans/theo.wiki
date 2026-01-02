@@ -24,6 +24,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Development
 - [[API Reference]] - Complete REST API documentation
+- [[Message Footer Attribution]] - How provider/model footers are constructed and displayed
 - [[Testing Guide]] - Running and writing tests
 - [[Test Results]] - Current test status and failure analysis
 - [[Contributing]] - How to contribute to THEO
