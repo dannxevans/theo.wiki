@@ -17,6 +17,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
+- [[Proactive Notifications]] - Calendar and email awareness with background monitoring
 - [[Voice Features]] - Text-to-Speech and Speech-to-Text
 - [[AI Providers]] - Adding and configuring AI providers
 - [[Action Providers]] - External service integrations
@@ -74,6 +75,7 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Calendar**: Read, create, update, delete events with context-aware enrichment
 - **Context-Aware Planning**: Real-time weather and traffic data for calendar events
 - **Email**: Read, compose, reply, send with LLM assistance
+- **Proactive Notifications**: Background monitoring for calendar reminders and important emails
 - **OAuth 2.0**: Secure authentication with automatic token refresh
 
 ### Memory & Context
