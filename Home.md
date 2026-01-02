@@ -22,6 +22,8 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Microsoft 365 Integration]] - Calendar and email management
 - [[Proactive Notifications]] - Calendar and email awareness with background monitoring
 - [[Voice Features]] - Text-to-Speech and Speech-to-Text
+- [[OpenWeather Integration]] - Real-time weather data with location resolution (NEW)
+- [[HERE Routing Integration]] - Traffic estimates, route planning, and geocoding (NEW)
 - [[AI Providers]] - Adding and configuring AI providers
 - [[Action Providers]] - External service integrations
 
@@ -108,6 +110,24 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Copy to Clipboard**: One-click copy of AI responses
 - **Feedback**: Rate responses with 👍/👎 for analytics
 - **Accessibility**: Full keyboard navigation and screen reader support
+
+### OpenWeather Integration (NEW - v1.0)
+- **Current Weather**: Real-time weather data for any location worldwide
+- **Location Aliases**: Automatically resolves "home" and "work" from memory facts
+- **Address Parsing**: Extracts city names from full UK addresses with postcodes
+- **LLM Formatting**: Conversational weather responses ("It's 3°C in Salford, dress warmly!")
+- **Routine Integration**: Weather actions in multi-step workflows
+- **Performance Tracking**: Success rates and latency metrics
+
+### HERE Routing Integration (NEW - v1.0)
+- **Traffic Estimates**: Real-time traffic data with delay calculations
+- **Route Planning**: Distance and duration between any two locations
+- **Automatic Geocoding**: Converts addresses to coordinates seamlessly
+- **Location Aliases**: Resolves "home to work" queries from memory facts
+- **Traffic Prediction**: Future departure times for traffic forecasting (planned)
+- **Multiple Modes**: Car (default), truck, pedestrian, bicycle support
+- **LLM Formatting**: Conversational routing responses with helpful suggestions
+- **Routine Integration**: Routing actions in "Commute Check" and "Good Morning" workflows
 
 ### Action Confirmations
 - Two-step approval workflow for external actions
