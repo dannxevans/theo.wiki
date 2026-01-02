@@ -47,7 +47,7 @@ The backend has been refactored into a highly modular architecture:
 ```
 backend/
 ├── app.py                      # Flask app (135 lines, 94% reduction)
-├── routes/                     # 15 modular blueprints
+├── routes/                     # 16 modular blueprints
 │   ├── auth_routes.py          # Authentication
 │   ├── session_routes.py       # Chat sessions
 │   ├── message_routes.py       # Messages
@@ -62,19 +62,26 @@ backend/
 │   ├── calendar_routes.py      # Calendar operations
 │   ├── confirmation_routes.py  # Action approvals
 │   ├── health_routes.py        # Health monitoring
-│   └── voice_routes.py         # Voice TTS/STT
+│   ├── voice_routes.py         # Voice TTS/STT
+│   └── routine_routes.py       # Routine management (NEW)
 ├── core/
-│   ├── router.py               # Intent classification
+│   ├── router.py               # Intent classification + Location resolution
 │   ├── action_router.py        # Action dispatch
 │   ├── context.py              # Context building
 │   ├── confirmation_manager.py # Approval workflow
 │   ├── provider_registry.py    # Provider management
+│   ├── weather_service.py      # OpenWeather API integration
+│   ├── traffic_service.py      # HERE Routing & Traffic API
 │   ├── actions/                # 5 action handler modules
 │   │   ├── base_handler.py     # Base class
 │   │   ├── helpers.py          # Utilities
 │   │   ├── calendar_handlers.py
 │   │   ├── email_handlers.py
 │   │   └── confirmation_handlers.py
+│   ├── routines/               # Routine execution system (NEW)
+│   │   ├── detector.py         # Trigger phrase matching
+│   │   ├── executor.py         # Multi-action execution (86.79% coverage)
+│   │   └── consolidator.py     # LLM result consolidation (100% coverage)
 │   └── memory/                 # 12 memory modules
 │       ├── store.py            # Main MemoryStore
 │       ├── schema.py           # Database tables

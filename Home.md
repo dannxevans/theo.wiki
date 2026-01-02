@@ -15,6 +15,8 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Lightweight LLM System Intent]] - Understanding the "system" intent for internal tasks
 - [[Memory System]] - Structured memory and context management
 - [[Work and Personal Modes]] - Dual-mode configuration
+- [[Routines]] - Multi-action workflows with intelligent consolidation (NEW)
+- [[Chat Controls]] - Regenerate, edit, copy, and rate AI responses (NEW)
 
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
@@ -92,6 +94,21 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - Mode-specific system prompts and provider preferences
 - **100% UK Government OFFICIAL classification compliant**
 
+### Routines (NEW - v1.0)
+- **Multi-Action Workflows**: Bundle 3-5 actions into single trigger phrase
+- **Location Resolution**: Automatically resolves "home" and "work" from memory
+- **Intelligent Consolidation**: LLM formats results into cohesive response
+- **12+ Action Types**: Weather, routing, calendar, email, custom LLM prompts
+- **Real-time Execution**: Streams results via SSE
+- **Example**: "Good Morning" → Calendar + Weather + Email summary in one response
+
+### Chat Controls (NEW - v1.0)
+- **Regenerate**: Re-run query for fresh AI response
+- **Edit Message**: Modify user message and get new response
+- **Copy to Clipboard**: One-click copy of AI responses
+- **Feedback**: Rate responses with 👍/👎 for analytics
+- **Accessibility**: Full keyboard navigation and screen reader support
+
 ### Action Confirmations
 - Two-step approval workflow for external actions
 - UI approval widgets for calendar and email operations
@@ -156,6 +173,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: January 1, 2026
+**Last Updated**: January 2, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.

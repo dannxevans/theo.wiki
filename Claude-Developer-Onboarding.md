@@ -484,6 +484,70 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
    - User chooses the model based on their speed/cost/quality priorities
    - Same credentials as other providers, no separate setup needed
 
+### Routines & Location-Based Actions (CRITICAL)
+1. **User ID inconsistency affects entire application**:
+   - Memory facts stored under `user_id="local"` (string) in database
+   - Authenticated requests pass `user_id=1` (integer)
+   - `memory.get_relevant_memories(1, "home location")` returns 0 items ❌
+   - `memory.get_relevant_memories("local", "home location")` returns data ✅
+   - **Workaround**: Hardcode `memory_user_id = "local"` when querying memory facts
+   - **Long-term**: See `dev-docs/github-issue-user-id-consistency.md` for migration plan
+2. **Always test with live APIs before deploying**:
+   - Don't assume address formats work across different geocoding APIs
+   - OpenWeather requires city names ONLY (e.g., "Salford", not "Salford M5 3LZ")
+   - HERE API works with full addresses OR city+postcode
+   - Test each API with multiple address variations
+3. **Regex patterns need comprehensive testing**:
+   - Pattern `[^t]+?` seems logical but fails in practice (stops at first 't')
+   - Pattern `from\s+(.+?)\s+to\s+(.+?)` works for "from X to Y"
+   - Always test patterns with real-world query variations
+   - Create test suite with examples: `test_location_resolution.py`
+4. **Address parsing is complex and UK-specific**:
+   - Current implementation: UK postcodes `[A-Z]{1,2}\d{1,2}\s?\d?[A-Z]{2}`
+   - Weather: Remove postcode completely → "Salford"
+   - Routing: Keep city+postcode → "Salford M5 3LZ"
+   - International addresses may need different parsing logic
+5. **Log everything for debugging**:
+   - `logging.info()` at each transformation step is CRITICAL
+   - Log: alias detection, memory lookup results, address extraction, API calls
+   - Example: `[WEATHER] Resolved 'work' → 'Soapworks, Colgate Ln, Salford M5 3LZ'`
+6. **Routines use system intent for consolidation**:
+   - Respects user's lightweight LLM configuration
+   - `force_intent = "system"` prevents infinite loops
+   - Consolidation is fast (500-1000ms) and cheap
+   - Falls back to simple text concatenation if LLM fails
+
+### Chat Controls (UI Features)
+1. **Optimistic UI updates improve perceived performance**:
+   - Update button state immediately (e.g., highlight thumbs up)
+   - Send API request in background
+   - Revert on failure, persist on success
+   - Better UX than waiting for API response
+2. **Accessibility must be built-in, not added later**:
+   - Use semantic HTML (`<button>` not `<div onclick>`)
+   - Add `aria-label`, `aria-pressed`, `title` attributes
+   - Support keyboard navigation (Tab, Enter, Escape)
+   - Test with screen reader (VoiceOver, NVDA)
+3. **Copy to clipboard has fallback for older browsers**:
+   - Modern: `navigator.clipboard.writeText()`
+   - Fallback: `document.execCommand('copy')` with hidden textarea
+   - Always provide user feedback (tooltip, toast)
+
+### Test Coverage Best Practices
+1. **Mock at the right level**:
+   - Mock `core.router.route_request` not `core.routines.executor.route_request`
+   - Functions imported inside other functions need module-level mocking
+   - Test end-to-end flows when possible (executor → router → service)
+2. **Test both success AND failure paths**:
+   - Success: routine completes, all actions succeed
+   - Partial: some actions succeed, some fail
+   - Total failure: all actions fail
+   - LLM consolidation failures
+3. **Document complex test cases**:
+   - Add comments explaining WHY test exists
+   - Link to GitHub issues for regression tests
+   - Example: `# Tests fix for user_id="local" vs integer bug`
+
 ---
 
 **Last Updated**: 2026-01-02
