@@ -425,7 +425,66 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 2. **Respect routing preferences**: Use configured System provider, not first available
 3. **Cache when appropriate**: Calendar events cache reduces API calls
 
+### Feature Implementation Patterns
+1. **Check existing code before claiming features don't exist**:
+   - Use `Grep` to search for function names, handlers, and patterns
+   - Feature may be implemented but not registered in router
+   - Example: `handle_email_reply` existed but wasn't in `action_router.py` handler_map
+2. **Use route_request for all LLM calls**: Don't manually instantiate providers
+   - Respects user's routing preferences
+   - Works with all provider types (not just OpenAI)
+   - Consistent with rest of codebase
+   - Example: Calendar enrichment, email reply, proactive notifications
+3. **Smart context detection**: Check conversation history for related metadata
+   - Proactive notifications store email IDs in turn metadata (`source_ids`)
+   - Can detect recent notifications and use their data (last 10 turns)
+   - Better UX: "reply to the email" works without requiring subject quotes
+4. **Test database migrations before deployment**:
+   - Create `conftest.py` to run migrations before integration tests
+   - Prevents CI/CD failures from missing tables
+   - Session-scoped fixture runs once for all tests
+
+### Message Footer Attribution
+1. **Backend must set metadata for frontend display**:
+   - Frontend checks `metadata.llm_provider_name` and `metadata.llm_provider_type` first
+   - Falls back to provider ID lookup if metadata missing
+   - Example: Calendar enrichment sets both metadata fields for proper footer
+2. **Look up friendly names from database**:
+   - Provider ID (e.g., "claude-sonnet") needs to be mapped to friendly name (e.g., "Sonnet-4.5")
+   - Use `memory.get_provider(provider_id)` to get full provider details
+   - Company names come from `get_provider_company_name()` mapping function
+3. **Route request returns "provider" not "provider_id"**:
+   - Common bug: accessing `result.get("provider_id")` returns None
+   - Correct: `result.get("provider")` contains the provider ID
+   - Always check actual return structure before assuming field names
+
+### Planning Intent False Positives
+1. **Be restrictive with pattern matching**: Overly broad keywords trigger false positives
+   - Bad: Match isolated words like "tomorrow", "going", "tonight"
+   - Good: Require verb + destination patterns like "going to X", "meeting at X"
+2. **Require complete context**: Partial matches cause bad UX
+   - Planning needs BOTH location AND time to be useful
+   - "I am off to bed" shouldn't trigger planning (no location/time)
+   - "Going to Westfield tomorrow at 2pm" is complete (location + time)
+3. **Use regex patterns instead of keyword lists**: More precise control
+   - `r'\b(going|heading)\s+(to|at)\s+\w+'` requires verb + preposition + destination
+   - Prevents false matches on casual conversation
+
+### System Intent ("Lightweight LLM")
+1. **It's a routing configuration, not a specific model**:
+   - User configures which provider handles "system" intent
+   - Can be any model: Haiku (speed), Sonnet (quality), GPT-4o (balanced)
+   - Common misconception: thinking it's hardcoded to a small model
+2. **Use force_intent="system" for internal tasks**:
+   - Prevents infinite loops (internal prompts don't re-trigger intent classification)
+   - Respects user's system intent routing preferences
+   - Session isolation: Use unique session IDs like "email_reply_generation"
+3. **Document clearly to prevent confusion**:
+   - Term "lightweight" refers to task complexity, not model size
+   - User chooses the model based on their speed/cost/quality priorities
+   - Same credentials as other providers, no separate setup needed
+
 ---
 
-**Last Updated**: 2026-01-01
+**Last Updated**: 2026-01-02
 **Maintained by**: Claude Code sessions
