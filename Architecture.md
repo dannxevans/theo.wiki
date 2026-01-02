@@ -280,11 +280,15 @@ eventSource.onmessage = (event) => {
 
 ## 🗄️ Database Schema
 
+### Migration 018: User ID Type Consistency
+
+All `user_id` references have been standardized to **Integer** type for consistency and performance. This migration was applied across all tables that reference users, ensuring type safety and optimized indexing.
+
 ### Tables Overview
 
 **Authentication & Users:**
 - `users` - User accounts (id, username, password_hash, is_admin)
-- `auth_sessions` - Session tokens (token, user_id, expires_at)
+- `auth_sessions` - Session tokens (token, user_id: Integer, expires_at)
 
 **Configuration:**
 - `system_prompt_config` - Global system prompt settings
@@ -294,14 +298,14 @@ eventSource.onmessage = (event) => {
 
 **Intents & Routing:**
 - `intents` - User-defined intents (name, keywords, priority)
-- `routing_preferences` - Intent → Provider mappings
+- `routing_preferences` - Intent → Provider mappings (user_id: Integer, intent_id, provider)
 
 **Memory:**
 - `memories` - Structured memory (type, key, value, score, pinned)
 - `preferences` - Legacy key-value store
 
 **Conversations:**
-- `sessions` - Chat sessions (id, user_id, title, mode)
+- `sessions` - Chat sessions (id, user_id: Integer, title, mode)
 - `turns` - Messages (session_id, role, content, provider, model)
 - `summaries` - Rolling summaries (session_id, summary)
 - `session_providers` - Last provider used per session

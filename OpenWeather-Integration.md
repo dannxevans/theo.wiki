@@ -138,8 +138,8 @@ location_patterns = [
 # User asks: "What's the weather at work?"
 location = "work"  # Extracted from query
 
-# Query memory for Work Location
-memories = memory.get_relevant_memories("local", "work location", max_results=5)
+# Query memory for Work Location (using integer user_id)
+memories = memory.get_relevant_memories(user_id, "work location", max_results=5)
 work_mem = next((m for m in memories if m.get('key') == 'Work Location'), None)
 
 # Resolve: "work" → "Soapworks, Colgate Ln, Salford M5 3LZ"
@@ -149,8 +149,6 @@ location = work_mem.get('value')
 **Supported Aliases**:
 - **Home**: `home`, `my home`, `house`, `my house`
 - **Work**: `work`, `my work`, `office`, `my office`
-
-⚠️ **Critical**: Memory facts are stored under `user_id="local"` (string), not the numeric user ID. See [User ID Inconsistency Issue](#user-id-inconsistency).
 
 ---
 
@@ -479,24 +477,26 @@ pytest tests/core/routines/test_location_resolution.py::test_end_to_end_weather_
 
 ---
 
-## Known Issues
+## User ID Migration
 
-### User ID Inconsistency
+### Resolution of String-to-Integer Migration (Migration 018)
 
-⚠️ **CRITICAL**: Memory facts are stored under `user_id="local"` (string) but authenticated requests pass `user_id=1` (integer).
+**Status**: ✅ **RESOLVED** (January 2026)
 
-**Impact**: `memory.get_relevant_memories(1, "home location")` returns 0 items.
+In prior versions, memory facts were stored under string user IDs (e.g., `user_id="local"`), while authenticated requests used integer IDs (e.g., `user_id=1`). This inconsistency has been fully resolved through **Migration 018**, which:
 
-**Workaround**: Hardcode `memory_user_id = "local"` when querying memory facts.
+1. ✅ Migrated all existing memory facts to use integer user IDs
+2. ✅ Updated memory query methods to use `normalize_user_id()` for consistency
+3. ✅ Ensured all code paths use integer user IDs uniformly
 
-**Code** (`core/router.py:949`):
+**Current Implementation** (`core/router.py`):
 ```python
-# Memory facts are stored under "local" user_id, not numeric user_id
-memory_user_id = "local"
-memories = memory.get_relevant_memories(memory_user_id, "home location", max_results=5)
+# User ID is now consistently integer across the application
+user_id = current_user.id  # e.g., 1 (integer)
+memories = memory.get_relevant_memories(user_id, "home location", max_results=5)
 ```
 
-**Long-term Fix**: See `dev-docs/github-issue-user-id-consistency.md` for migration plan.
+**For Developers**: All memory operations now accept and expect integer user IDs. The `normalize_user_id()` utility function is available for any legacy code that needs conversion.
 
 ---
 

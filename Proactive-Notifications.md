@@ -107,7 +107,7 @@ UPDATE proactive_settings
 SET quiet_hours_enabled = 1,
     quiet_hours_start = '22:00:00',
     quiet_hours_end = '07:00:00'
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 ## Configuration
@@ -135,7 +135,7 @@ All proactive notification settings are stored in the `proactive_settings` table
 ```sql
 UPDATE proactive_settings
 SET calendar_enabled = 0
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 ### Example: Increase Rate Limit
@@ -143,7 +143,7 @@ WHERE user_id = 'local';
 ```sql
 UPDATE proactive_settings
 SET max_messages_per_hour = 20
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 ### Example: Enable Quiet Hours (10 PM - 7 AM)
@@ -153,10 +153,14 @@ UPDATE proactive_settings
 SET quiet_hours_enabled = 1,
     quiet_hours_start = '22:00:00',
     quiet_hours_end = '07:00:00'
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 ## Architecture
+
+### User ID Migration
+
+As of Migration 018, all `user_id` fields in proactive notification tables have been migrated from `TEXT` to `INTEGER` type. The default user ID is now `1` (representing the local user) instead of the string `'local'`. All database queries and code examples in this documentation reflect this change. If you have custom scripts or tools accessing these tables directly, update any string comparisons (`user_id = 'local'`) to integer comparisons (`user_id = 1`).
 
 ### Background Jobs
 
@@ -183,7 +187,7 @@ The proactive notification system uses APScheduler to run background jobs:
 ```sql
 CREATE TABLE proactive_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL UNIQUE DEFAULT 'local',
+    user_id INTEGER NOT NULL UNIQUE DEFAULT 1,
     calendar_enabled BOOLEAN DEFAULT 1,
     email_enabled BOOLEAN DEFAULT 1,
     calendar_lead_time_minutes INTEGER DEFAULT 15,
@@ -204,7 +208,7 @@ CREATE TABLE proactive_settings (
 ```sql
 CREATE TABLE proactive_calendar_notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'local',
+    user_id INTEGER NOT NULL DEFAULT 1,
     event_id TEXT NOT NULL,
     event_start TIMESTAMP NOT NULL,
     event_title TEXT,
@@ -218,7 +222,7 @@ CREATE TABLE proactive_calendar_notifications (
 ```sql
 CREATE TABLE proactive_email_tracking (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'local',
+    user_id INTEGER NOT NULL DEFAULT 1,
     email_id TEXT NOT NULL,
     received_at TIMESTAMP NOT NULL,
     is_important BOOLEAN DEFAULT 0,
@@ -233,7 +237,7 @@ CREATE TABLE proactive_email_tracking (
 ```sql
 CREATE TABLE proactive_email_digests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'local',
+    user_id INTEGER NOT NULL DEFAULT 1,
     digest_sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     email_count INTEGER,
     summary_content TEXT
@@ -244,7 +248,7 @@ CREATE TABLE proactive_email_digests (
 ```sql
 CREATE TABLE proactive_rate_limit_tracking (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'local',
+    user_id INTEGER NOT NULL DEFAULT 1,
     hour_window TIMESTAMP NOT NULL,
     message_count INTEGER DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -256,7 +260,7 @@ CREATE TABLE proactive_rate_limit_tracking (
 ```sql
 CREATE TABLE proactive_errors (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id TEXT NOT NULL DEFAULT 'local',
+    user_id INTEGER NOT NULL DEFAULT 1,
     error_type TEXT NOT NULL,
     error_message TEXT,
     error_details TEXT,
@@ -339,7 +343,7 @@ Response: {"success": true}
    UPDATE proactive_settings
    SET calendar_lead_time_minutes = 30,  -- Notify 30 min before
        max_messages_per_hour = 15        -- Allow 15 messages/hour
-   WHERE user_id = 'local';
+   WHERE user_id = 1;
    ```
 
 2. **Enable Quiet Hours** (optional):
@@ -348,7 +352,7 @@ Response: {"success": true}
    SET quiet_hours_enabled = 1,
        quiet_hours_start = '22:00:00',
        quiet_hours_end = '07:00:00'
-   WHERE user_id = 'local';
+   WHERE user_id = 1;
    ```
 
 3. **Start Background Scheduler**: The scheduler starts automatically when the Flask app starts
@@ -404,7 +408,7 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
 
 1. **Check if feature is enabled**:
    ```sql
-   SELECT * FROM proactive_settings WHERE user_id = 'local';
+   SELECT * FROM proactive_settings WHERE user_id = 1;
    ```
    - Verify `calendar_enabled = 1` and/or `email_enabled = 1`
 
@@ -422,7 +426,7 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
 4. **Check rate limits**:
    ```sql
    SELECT * FROM proactive_rate_limit_tracking
-   WHERE user_id = 'local'
+   WHERE user_id = 1
    ORDER BY hour_window DESC
    LIMIT 5;
    ```
@@ -432,7 +436,7 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
    ```sql
    SELECT quiet_hours_enabled, quiet_hours_start, quiet_hours_end
    FROM proactive_settings
-   WHERE user_id = 'local';
+   WHERE user_id = 1;
    ```
    - Verify current time (UTC) is not in quiet hours period
 
@@ -453,7 +457,7 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
 3. **Check deduplication table**:
    ```sql
    SELECT * FROM proactive_calendar_notifications
-   WHERE user_id = 'local'
+   WHERE user_id = 1
    ORDER BY notified_at DESC
    LIMIT 10;
    ```
@@ -476,7 +480,7 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
 3. **Check tracking table**:
    ```sql
    SELECT * FROM proactive_email_tracking
-   WHERE user_id = 'local'
+   WHERE user_id = 1
    ORDER BY received_at DESC
    LIMIT 10;
    ```
@@ -488,16 +492,16 @@ python3 -m pytest backend/tests/integration/test_proactive_rate_limiting.py -v
 SELECT
     hour_window,
     message_count,
-    (SELECT max_messages_per_hour FROM proactive_settings WHERE user_id = 'local') as limit
+    (SELECT max_messages_per_hour FROM proactive_settings WHERE user_id = 1) as limit
 FROM proactive_rate_limit_tracking
-WHERE user_id = 'local'
+WHERE user_id = 1
   AND hour_window = datetime('now', 'start of hour')
 LIMIT 1;
 ```
 
 **Reset rate limits** (use cautiously):
 ```sql
-DELETE FROM proactive_rate_limit_tracking WHERE user_id = 'local';
+DELETE FROM proactive_rate_limit_tracking WHERE user_id = 1;
 ```
 
 ## Best Practices
@@ -510,7 +514,7 @@ UPDATE proactive_settings SET
     calendar_lead_time_minutes = 15,
     max_messages_per_hour = 5,
     email_digest_frequency_minutes = 120  -- Every 2 hours
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 **For Heavy Usage** (many meetings, high email volume):
@@ -519,7 +523,7 @@ UPDATE proactive_settings SET
     calendar_lead_time_minutes = 30,
     max_messages_per_hour = 20,
     email_digest_frequency_minutes = 60   -- Every hour
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 **For Focus Mode** (minimize interruptions):
@@ -530,7 +534,7 @@ UPDATE proactive_settings SET
     quiet_hours_enabled = 1,
     quiet_hours_start = '18:00:00',        -- Extended quiet hours
     quiet_hours_end = '09:00:00'
-WHERE user_id = 'local';
+WHERE user_id = 1;
 ```
 
 ### Performance Considerations

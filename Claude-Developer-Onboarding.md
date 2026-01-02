@@ -23,6 +23,7 @@ backend/
 ├── app.py                    # Flask application entry point
 ├── core/
 │   ├── router.py            # Provider routing & selection logic
+│   ├── user_utils.py        # User ID normalization utilities
 │   ├── ai_providers/        # Provider implementations
 │   └── memory/              # Database operations (delegation pattern)
 │       ├── store.py         # Main memory interface (delegates to modules)
@@ -62,6 +63,13 @@ Flow: `router.py` → Check primary provider health → If unhealthy, use fallba
 - Automatically retries after cooldown (half-open state)
 - Tracked in `provider_metadata` table
 
+#### 4. **User ID Normalization Pattern**
+All user_id values are normalized to integers using `normalize_user_id()` from `core.user_utils`:
+- Handles legacy "local" strings → converts to user_id=1
+- Handles None → defaults to user_id=1
+- Handles string integers → converts to int
+- Provides backwards compatibility during migration
+
 ---
 
 ## 📊 Database Schema
@@ -70,7 +78,7 @@ Flow: `router.py` → Check primary provider health → If unhealthy, use fallba
 
 **`routing_preferences`**
 ```python
-- user_id: str
+- user_id: Integer  # Changed from String in Migration 018
 - intent: str
 - provider_id: str
 - fallback_provider_id: str (nullable)
@@ -90,6 +98,15 @@ Flow: `router.py` → Check primary provider health → If unhealthy, use fallba
 - last_failure_at: datetime
 ```
 
+**`users`**
+```python
+- id: Integer (PK, autoincrement)
+- username: String
+- password_hash: String
+- is_admin: Boolean
+- created_at: datetime
+```
+
 ### Migration System
 
 **Important**: SQLAlchemy's `create_all()` handles initial table creation (migrations 001-008).
@@ -98,6 +115,13 @@ The `run_migrations.py` script only runs **ALTER TABLE** operations for schema c
 Current migrations in `run_migrations.py`:
 - `009_add_fallback_provider_to_routing.py` - Adds fallback provider support
 - `010_add_circuit_breaker_cooldown.py` - Adds circuit breaker cooldown columns
+- `018_standardize_user_id_to_integer.py` - **CRITICAL**: Migrates all user_id columns from String to Integer
+
+**Migration 018 (January 2026)**: User ID Standardization
+- Converted 15 tables from String user_id to Integer user_id
+- Migrated all "local" string values to user_id=1 (admin user)
+- Automatic backup, transaction-based, with integrity checks
+- Introduced `normalize_user_id()` utility for backwards compatibility
 
 ---
 
@@ -124,7 +148,8 @@ Current migrations in `run_migrations.py`:
    migration_files = [
        "009_...",
        "010_...",
-       "011_new_migration.py",  # Add here
+       "018_...",
+       "NNN_new_migration.py",  # Add here
    ]
    ```
 
@@ -168,6 +193,7 @@ Current migrations in `run_migrations.py`:
 | File | Purpose |
 |------|---------|
 | `backend/core/router.py` | Provider selection logic, circuit breaker checks, fallback handling |
+| `backend/core/user_utils.py` | User ID normalization (DEFAULT_USER_ID, normalize_user_id()) |
 | `backend/core/memory/store.py` | Main memory interface, delegates to specialized modules |
 | `backend/core/memory/intents.py` | Routing preferences CRUD (primary + fallback providers) |
 | `backend/core/memory/providers.py` | Health tracking, circuit breaker state management |
@@ -175,6 +201,7 @@ Current migrations in `run_migrations.py`:
 | `backend/routes/routing_routes.py` | Routing preferences API endpoints |
 | `backend/routes/provider_routes.py` | Provider management API endpoints |
 | `backend/migrations/run_migrations.py` | Migration runner (ALTER TABLE operations only) |
+| `backend/migrations/018_standardize_user_id_to_integer.py` | User ID migration to Integer type |
 | `frontend/src/lib/api.js` | Centralized API client |
 | `frontend/src/components/settings/RoutingSettings.svelte` | Routing rules UI |
 | `frontend/src/components/settings/AIProvidersSettings.svelte` | Provider configuration UI |
@@ -183,7 +210,38 @@ Current migrations in `run_migrations.py`:
 
 ## 🚀 Recent Major Features
 
-### 1. Context-Aware Planning (Issue #160) - January 2026
+### 1. User ID Standardization (Migration 018) - January 2026
+Fixed critical inconsistency where user_id was stored as both String and Integer across different tables.
+
+**Changes:**
+- All user_id columns now use Integer type consistently
+- Legacy "local" string values migrated to user_id=1 (admin user)
+- Introduced `normalize_user_id()` utility for backwards compatibility
+- 15 tables migrated: preferences, memories, intents, routing_preferences, etc.
+
+**Migration Safety:**
+- Automatic backup before changes
+- Transaction-based with rollback on failure
+- Database integrity verification
+- Row count verification (no data loss)
+
+**Key Files:**
+- `backend/migrations/018_standardize_user_id_to_integer.py` - Migration script
+- `backend/core/user_utils.py` - Normalization utilities (DEFAULT_USER_ID, normalize_user_id())
+- All `backend/core/memory/*.py` files - Updated to use normalize_user_id()
+
+**Usage Pattern:**
+```python
+from core.user_utils import normalize_user_id, DEFAULT_USER_ID
+
+# Normalize user_id from any source (handles "local", None, integers, string integers)
+user_id = normalize_user_id(request_user_id)
+
+# Use DEFAULT_USER_ID constant instead of hardcoded "local" or 1
+preferences = memory.get_all(DEFAULT_USER_ID)
+```
+
+### 2. Context-Aware Planning (Issue #160) - January 2026
 Enriches calendar events with real-time weather and traffic data, plus LLM summarization.
 
 **Features:**
@@ -213,7 +271,7 @@ Enriches calendar events with real-time weather and traffic data, plus LLM summa
 - `frontend/src/components/Chat.svelte` - Display formatting with metadata support
 
 **Database Dependencies:**
-- `memories` table with `type='fact'` for home/work locations (stored as `user_id='local'`)
+- `memories` table with `type='fact'` for home/work locations (stored with integer user_id)
 - `routing_preferences` table with `task_category='system'` for LLM routing
 - `service_providers` table for M365 integration
 - Settings: OpenWeather API key, HERE API key
@@ -228,7 +286,7 @@ a little extra time to be safe.
 via Grok-4 · xAI · Summarise calendar
 ```
 
-### 2. Fallback Provider Support (Migration 009)
+### 3. Fallback Provider Support (Migration 009)
 - Users can configure a fallback provider per intent
 - Router automatically switches to fallback when primary is unhealthy
 - UI: Primary + Fallback dropdowns in Routing Settings
@@ -238,7 +296,7 @@ via Grok-4 · xAI · Summarise calendar
 - `backend/core/router.py` - Fallback selection logic
 - `frontend/src/components/settings/RoutingSettings.svelte` - Fallback UI
 
-### 3. Circuit Breaker Cooldown (Migration 010)
+### 4. Circuit Breaker Cooldown (Migration 010)
 - Configurable cooldown period per provider (1-1440 minutes, default: 60)
 - After cooldown, circuit breaker enters "half-open" state and retries
 - Prevents permanent provider blacklisting
@@ -248,7 +306,7 @@ via Grok-4 · xAI · Summarise calendar
 - `backend/core/router.py` - Half-open state logic
 - `frontend/src/components/settings/AIProvidersSettings.svelte` - Cooldown config
 
-### 4. TTS Text Chunking
+### 5. TTS Text Chunking
 - OpenAI TTS has 4096 character limit
 - Automatically chunks long text at sentence boundaries
 - Concatenates audio chunks seamlessly
@@ -256,7 +314,7 @@ via Grok-4 · xAI · Summarise calendar
 **Key Files:**
 - `backend/voice/tts_openai.py` - `_chunk_text()` and updated `synthesize()`
 
-### 5. Automatic Database Migrations
+### 6. Automatic Database Migrations
 - Docker entrypoint now runs migrations on startup
 - Skips migrations if database doesn't exist yet
 - Migrations run automatically on AWS ECS deployments
@@ -269,12 +327,30 @@ via Grok-4 · xAI · Summarise calendar
 
 ## 🐛 Common Gotchas
 
-### 1. User ID: "local" vs "1" (CRITICAL)
-- **Memory/Facts storage**: Always uses `user_id = "local"` (string) in database
-- **API context**: May pass `user_id = 1` (integer) in function calls
-- **Router defaults**: Uses `"local"` if no user context
-- **Common mistake**: Calling `get_memories(int(user_id))` will fail - use `get_memories('local')` for facts
-- **Check database first**: Before implementing, query the database to see how data is actually stored
+### 1. User ID Handling (CRITICAL - RESOLVED)
+**✅ FIXED in Migration 018 (January 2026)**
+
+All user_id columns are now Integer type. Use the normalization utilities for backwards compatibility:
+
+```python
+from core.user_utils import normalize_user_id, DEFAULT_USER_ID
+
+# Always normalize user_id from external sources
+user_id = normalize_user_id(context.get("user_id"))
+
+# Use DEFAULT_USER_ID constant (value: 1) for admin/local user
+preferences = memory.get_all(DEFAULT_USER_ID)
+```
+
+**Legacy Behavior (Pre-Migration 018):**
+- Memory/Facts storage used `user_id = "local"` (string)
+- API context passed `user_id = 1` (integer)
+- This caused query failures when types didn't match
+
+**Current Behavior (Post-Migration 018):**
+- All tables use Integer user_id
+- `normalize_user_id()` handles any legacy "local" strings
+- DEFAULT_USER_ID = 1 (admin user, formerly "local")
 
 ### 2. Provider Class Names vs Import Paths
 - **Import path**: `from providers.gemini import GoogleProvider` (NOT GeminiProvider)
@@ -314,6 +390,12 @@ via Grok-4 · xAI · Summarise calendar
 - For custom displays, add metadata fields (e.g., `llm_provider_name`, `llm_provider_type`)
 - Frontend checks metadata first before falling back to pattern matching
 
+### 9. Intent Classification False Positives
+- Planning intent keywords require both time AND location indicators
+- Exclusion patterns prevent false matches on farewells and work statements
+- Use regex with word boundaries to avoid matching "am" in "I am"
+- Example: "I am going to continue testing tomorrow. Good night." should NOT trigger planning
+
 ---
 
 ## 🧪 Testing
@@ -331,8 +413,11 @@ pytest --cov=core --cov-report=html  # Coverage report
 - `tests/memory/test_intents.py` - Routing preferences tests
 - `tests/memory/test_providers.py` - Provider health tests
 - `tests/routes/test_routing_routes.py` - Routing API tests
+- `tests/test_user_utils.py` - User ID normalization tests
 
-**Current Coverage**: ~27% (445 tests passing)
+**Current Coverage**: ~67% (667 tests passing, 1 skipped)
+
+**Test Matrix**: Tests run on Python 3.9, 3.10, 3.11, and 3.12 in CI/CD
 
 ### Frontend Tests
 Frontend tests were removed as of 2026-01-01 (were causing more issues than value).
@@ -346,6 +431,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 - Use type hints where helpful
 - Docstrings for public functions
 - Keep functions focused and small
+- Always normalize user_id using `normalize_user_id()`
 
 ### Frontend (JavaScript/Svelte)
 - Use `async/await` for API calls
@@ -363,7 +449,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 4. **Routes**: Add/update API endpoints
 5. **Frontend**: Update API client + components
 6. **Test**: Write backend tests (pytest)
-7. **Deploy**: Push to `jovial-elbakyan` → PR to `stage` → PR to `release`
+7. **Deploy**: Push to dev branch → PR to `stage` → PR to `main` → Deploy to AWS
 
 ---
 
@@ -374,6 +460,8 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 - [Configuration Guide](Configuration.md)
 - [Testing Guide](Testing-Guide.md)
 - [AWS Deployment](AWS-ECS-Deployment.md)
+- [Memory System](Memory-System.md)
+- [Authentication](Authentication.md)
 
 ---
 
@@ -381,7 +469,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 
 ### Investigation Before Implementation
 1. **Check the database first**: Use SQLite queries to see how data is actually stored
-   - Example: `user_id` is stored as `'local'` (string), not `1` (integer)
+   - Example: User ID migration revealed String/Integer inconsistency across tables
 2. **Look at existing patterns**: Find similar implementations before writing new code
    - Email handlers show correct LLM usage patterns
    - Check imports in existing files before assuming class names
@@ -391,7 +479,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 
 ### Debugging Workflow
 1. **Read log messages carefully**: They often contain the exact error
-   - "Got 0 fact memories" → check user_id parameter
+   - "Got 0 fact memories" → check user_id parameter normalization
    - "cannot import name" → check actual class name in provider file
 2. **Verify assumptions**: If something isn't working, check your assumptions
    - Which provider is being used? (Check routing preferences)
@@ -411,6 +499,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 1. **Fix errors one at a time**: Don't batch changes - run tests between fixes
 2. **Read test expectations**: Failed assertions show what behavior is expected
 3. **Check for variable scope issues**: Initialization in wrong scope is common error
+4. **Test database migrations**: Use conftest.py to run migrations before integration tests
 
 ### Attribution & Transparency
 1. **Only show AI attribution when AI was actually used**:
@@ -439,10 +528,6 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
    - Proactive notifications store email IDs in turn metadata (`source_ids`)
    - Can detect recent notifications and use their data (last 10 turns)
    - Better UX: "reply to the email" works without requiring subject quotes
-4. **Test database migrations before deployment**:
-   - Create `conftest.py` to run migrations before integration tests
-   - Prevents CI/CD failures from missing tables
-   - Session-scoped fixture runs once for all tests
 
 ### Message Footer Attribution
 1. **Backend must set metadata for frontend display**:
@@ -460,15 +545,15 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 
 ### Planning Intent False Positives
 1. **Be restrictive with pattern matching**: Overly broad keywords trigger false positives
-   - Bad: Match isolated words like "tomorrow", "going", "tonight"
-   - Good: Require verb + destination patterns like "going to X", "meeting at X"
+   - Bad: Match isolated words like "am", "to", "at"
+   - Good: Require context like time with digits ("3pm", "2 am") or complete phrases
 2. **Require complete context**: Partial matches cause bad UX
    - Planning needs BOTH location AND time to be useful
-   - "I am off to bed" shouldn't trigger planning (no location/time)
-   - "Going to Westfield tomorrow at 2pm" is complete (location + time)
-3. **Use regex patterns instead of keyword lists**: More precise control
-   - `r'\b(going|heading)\s+(to|at)\s+\w+'` requires verb + preposition + destination
-   - Prevents false matches on casual conversation
+   - Use exclusion patterns for farewells ("good night", "goodbye")
+   - Use exclusion patterns for work statements ("continue...tomorrow", "work on...tomorrow")
+3. **Use regex patterns for precision**: More control than simple substring matching
+   - `\b(tomorrow|today|tonight)\b` uses word boundaries to prevent "today" matching "today's"
+   - `\d+\s*(am|pm)\b` requires digit before am/pm to avoid "I am" false positives
 
 ### System Intent ("Lightweight LLM")
 1. **It's a routing configuration, not a specific model**:
@@ -484,34 +569,40 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
    - User chooses the model based on their speed/cost/quality priorities
    - Same credentials as other providers, no separate setup needed
 
-### Routines & Location-Based Actions (CRITICAL)
-1. **User ID inconsistency affects entire application**:
-   - Memory facts stored under `user_id="local"` (string) in database
-   - Authenticated requests pass `user_id=1` (integer)
-   - `memory.get_relevant_memories(1, "home location")` returns 0 items ❌
-   - `memory.get_relevant_memories("local", "home location")` returns data ✅
-   - **Workaround**: Hardcode `memory_user_id = "local"` when querying memory facts
-   - **Long-term**: See `dev-docs/github-issue-user-id-consistency.md` for migration plan
-2. **Always test with live APIs before deploying**:
+### User ID Migration Best Practices
+1. **Always use normalize_user_id()**: Even after migration, for backwards compatibility
+   - Handles edge cases like None, legacy code passing strings
+   - Future-proof against potential data inconsistencies
+2. **Use DEFAULT_USER_ID constant**: Don't hardcode 1 or "local"
+   - Single source of truth in `user_utils.py`
+   - Makes intent clear in code: "default user" vs magic number
+3. **Test migrations thoroughly**:
+   - Create backups automatically before migration
+   - Verify row counts match before/after
+   - Run database integrity checks
+   - Test rollback functionality
+
+### Routines & Location-Based Actions
+1. **Always test with live APIs before deploying**:
    - Don't assume address formats work across different geocoding APIs
    - OpenWeather requires city names ONLY (e.g., "Salford", not "Salford M5 3LZ")
    - HERE API works with full addresses OR city+postcode
    - Test each API with multiple address variations
-3. **Regex patterns need comprehensive testing**:
+2. **Regex patterns need comprehensive testing**:
    - Pattern `[^t]+?` seems logical but fails in practice (stops at first 't')
    - Pattern `from\s+(.+?)\s+to\s+(.+?)` works for "from X to Y"
    - Always test patterns with real-world query variations
    - Create test suite with examples: `test_location_resolution.py`
-4. **Address parsing is complex and UK-specific**:
+3. **Address parsing is complex and UK-specific**:
    - Current implementation: UK postcodes `[A-Z]{1,2}\d{1,2}\s?\d?[A-Z]{2}`
    - Weather: Remove postcode completely → "Salford"
    - Routing: Keep city+postcode → "Salford M5 3LZ"
    - International addresses may need different parsing logic
-5. **Log everything for debugging**:
+4. **Log everything for debugging**:
    - `logging.info()` at each transformation step is CRITICAL
    - Log: alias detection, memory lookup results, address extraction, API calls
    - Example: `[WEATHER] Resolved 'work' → 'Soapworks, Colgate Ln, Salford M5 3LZ'`
-6. **Routines use system intent for consolidation**:
+5. **Routines use system intent for consolidation**:
    - Respects user's lightweight LLM configuration
    - `force_intent = "system"` prevents infinite loops
    - Consolidation is fast (500-1000ms) and cheap
@@ -546,7 +637,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 3. **Document complex test cases**:
    - Add comments explaining WHY test exists
    - Link to GitHub issues for regression tests
-   - Example: `# Tests fix for user_id="local" vs integer bug`
+   - Example: `# Tests fix for user_id String→Integer migration`
 
 ---
 

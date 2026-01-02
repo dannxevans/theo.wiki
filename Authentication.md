@@ -39,7 +39,7 @@ Two new tables support authentication:
 
 **`auth_sessions` table**:
 - `id` (session token, primary key)
-- `user_id` (foreign key to users)
+- `user_id` (Integer, foreign key to users.id)
 - `created_at`
 - `expires_at`
 - `last_activity_at` (tracks user activity for inactivity timeout)
@@ -348,6 +348,8 @@ No additional environment variables required. Authentication uses the same SQLit
 ### Database Migration
 
 The authentication tables are created automatically on first startup. No manual migration needed.
+
+**Migration 018 - User ID Consistency**: Ensures all `user_id` foreign keys throughout the database are consistently typed as Integer. This migration standardizes user references to use numeric IDs (`1`, `2`, etc.) instead of string values, providing better type safety and consistency across all user-related database operations.
 
 ### AWS ECS Deployment
 
