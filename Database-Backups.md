@@ -294,7 +294,68 @@ cloudwatch.put_metric_data(
 
 ---
 
-## 🔄 Migration
+## 🔄 Database Migrations
+
+### Migration System
+
+THEO uses an automatic migration system that runs on every application startup.
+
+**Main Migration Runner**: `backend/db_backup.py:run_migrations()`
+- Runs automatically when the application starts
+- Executes all pending migrations (001-019) in sequence
+- Used by production deployments (AWS/Docker)
+- Called by `init_database_backup()` during app initialization
+
+**Manual Migration Runner**: `backend/migrations/run_migrations.py`
+- For development and testing only
+- Used for running migrations on specific database files
+- Useful for emergency fixes or testing
+
+### How It Works
+
+1. Application starts
+2. `init_database_backup()` is called
+3. Database is restored from S3 (if configured)
+4. Migrations run automatically via `run_migrations(db_path)`
+5. All pending migrations are applied in order
+6. Application continues normal startup
+
+### Adding New Migrations
+
+When adding a new migration:
+
+1. Create the migration file in `backend/migrations/`
+2. **Update `backend/db_backup.py`** - Add to the `migration_files` list
+3. Update `backend/migrations/README.md` with migration details
+4. Test locally before deploying
+
+**Example**: Adding migration 020
+
+```python
+# In backend/db_backup.py, add to migration_files list:
+migration_files = [
+    "001_add_action_tables.py",
+    # ... existing migrations ...
+    "019_create_debug_logs.py",
+    "020_your_new_migration.py"  # Add here
+]
+```
+
+### Troubleshooting Migrations
+
+**Migrations not running on AWS?**
+- Check CloudWatch logs for migration output
+- Verify `db_backup.py` includes all migrations
+- Ensure database path is correct (`/data/theo.db`)
+
+**Migration failed?**
+- Check the specific migration file for errors
+- Verify database schema manually
+- Restore from backup if needed
+
+---
+
+## 📤 Data Export and Import
 
 ### Exporting Data
 
@@ -332,4 +393,4 @@ pgloader theo.db postgresql://user:pass@localhost/theo
 
 ---
 
-**Last Updated**: December 29, 2025
+**Last Updated**: January 2, 2026
