@@ -12,6 +12,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 ### Core Features
 - [[Architecture]] - System design and components
 - [[Multi-Model Routing]] - How THEO routes requests
+- [[Lightweight LLM System Intent]] - Understanding the "system" intent for internal tasks
 - [[Memory System]] - Structured memory and context management
 - [[Work and Personal Modes]] - Dual-mode configuration
 
