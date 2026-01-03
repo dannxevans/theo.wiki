@@ -2,430 +2,202 @@
 
 ## Overview
 
-THEO now includes a simple, secure authentication system designed for single-user deployments. The system protects the application behind a login screen while maintaining ease of use for personal AI assistant scenarios.
+THEO includes a comprehensive authentication system designed for both interactive web use and programmatic API access. The system supports session-based authentication for the web UI and API key authentication for integrations like Siri Shortcuts, automation tools, and external applications.
 
 ## Features
 
-- **Login/Logout**: Secure session-based authentication
+- **Login/Logout**: Secure session-based authentication for web UI
+- **API Key Authentication**: Generate and manage API keys for programmatic access (*Issue #239*)
 - **Password Management**: Change password functionality in Settings
 - **Default Admin Account**: Pre-configured `admin` user for first-time setup
 - **Password Reset**: Command-line utility for recovering lost passwords
 - **Configurable Session Timeout**: User-configurable session duration (default 7 days)
 - **Automatic Inactivity Logout**: Sessions expire after configured timeout period (*Issue #116*)
-- **Secure Password Hashing**: SHA-256 with random salt
+- **Secure Password Hashing**: bcrypt for passwords, API keys with SHA-256
+- **Dual Authentication**: Supports both session tokens and API keys on all protected endpoints
+- **One-Time Key Display**: API keys shown only once for security
 
-## Default Credentials
+## Authentication Methods
 
-On first startup, THEO creates a default admin account:
+THEO supports two authentication methods that work across all protected endpoints:
 
-**Username**: `admin`
-**Password**: `admin`
+### 1. Session Token Authentication (Web UI)
 
-⚠️ **Important**: Change the default password immediately after first login via Settings → Account!
+Used by the web interface for interactive sessions.
 
-## How It Works
+**Format**: `Authorization: Bearer <session_token>`
 
-### Database Schema
+**Characteristics**:
+- Issued on login via `/api/auth/login`
+- Expires after configured timeout (default 7 days)
+- Tracks inactivity and expires after period of no use
+- Invalidated on logout
+- Tied to user account
 
-Two new tables support authentication:
+### 2. API Key Authentication (Programmatic Access)
 
-**`users` table**:
-- `id` (primary key)
-- `username` (unique)
-- `password_hash` (salted SHA-256)
-- `is_admin` (boolean)
-- `is_enabled` (boolean)
-- Timestamps
+Used for Siri Shortcuts, automation, and external integrations.
 
-**`auth_sessions` table**:
-- `id` (session token, primary key)
-- `user_id` (Integer, foreign key to users.id)
-- `created_at`
-- `expires_at`
-- `last_activity_at` (tracks user activity for inactivity timeout)
+**Format**: `Authorization: Bearer theo_<64_hex_characters>`
 
-### Authentication Flow
+**Characteristics**:
+- Generated in Settings → Account → API Keys
+- Never expires (until manually revoked)
+- Not tied to session timeout
+- Format: `theo_` prefix + 64 hexadecimal characters
+- Displayed only once upon creation
+- Stored as bcrypt hash in database
 
-1. **Login** (`POST /api/auth/login`):
-   - User submits username/password
-   - Server verifies credentials
-   - Server generates secure session token
-   - Token stored in browser localStorage
-   - Token valid for user-configured duration (default 7 days)
-   - `last_activity_at` initialized to current time
-
-2. **Session Verification** (`GET /api/auth/verify`):
-   - Client sends token in `Authorization: Bearer <token>` header
-   - Server validates token and expiration
-   - Server checks inactivity timeout (time since `last_activity_at`)
-   - Updates `last_activity_at` to current time on valid requests
-   - Returns user info if valid
-   - Returns invalid if session expired or inactive too long
-
-3. **Logout** (`POST /api/auth/logout`):
-   - Client sends token
-   - Server deletes session from database
-   - Client clears localStorage
-
-### Session Timeout Configuration
-
-Users can configure their session timeout duration in **Settings → Account → Session Timeout**:
-
-- **Default**: 7 days
-- **Options**: Custom duration (e.g., 1 hour, 24 hours, 30 days)
-- **Inactivity Tracking**: Sessions automatically expire after the configured timeout period of inactivity
-- **Activity Updates**: Each API request updates the `last_activity_at` timestamp, resetting the inactivity timer
-
-**How it works**:
-1. User configures preferred session timeout in Account Settings
-2. On login, session is created with `expires_at` set to now + timeout duration
-3. Each authenticated request updates `last_activity_at`
-4. If current time > `last_activity_at` + timeout duration, session is considered expired
-5. User must re-authenticate after inactivity timeout
-
-### Password Security
-
-Passwords are hashed using SHA-256 with a random 16-byte salt:
-
+**Example API Key**:
 ```
-salt:hash = random_16_bytes:sha256(password + salt)
+theo_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2
 ```
 
-Example: `a1b2c3d4e5f6...xyz:9f8e7d6c5b4a...`
+## Using API Keys
+
+### Siri Shortcuts Integration
+
+1. **Create an API key** in Settings → Account → API Keys
+2. **Save the key** immediately (displayed only once)
+3. **Configure your Siri Shortcut**:
+   - URL: `https://your-theo-instance.com/api/stream/your-session-id?text=<your message>`
+   - Method: GET
+   - Headers:
+     - `Authorization`: `Bearer theo_your_api_key_here`
+
+Example Siri Shortcut request:
+```
+GET /api/stream/default?text=What's%20the%20weather%20today?
+Authorization: Bearer theo_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2
+```
+
+### curl Example
+
+```bash
+# Using API Key
+curl -H "Authorization: Bearer theo_a1b2c3d4..." \
+  https://your-theo-instance.com/api/chat \
+  -d '{"session_id": "default", "text": "Hello THEO"}'
+```
+
+### Python Example
+
+```python
+import requests
+
+API_KEY = "theo_a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8s9t0u1v2w3x4y5z6a7b8c9d0e1f2"
+headers = {"Authorization": f"Bearer {API_KEY}"}
+
+response = requests.post(
+    "https://your-theo-instance.com/api/chat",
+    headers=headers,
+    json={"session_id": "default", "text": "What's the weather today?"}
+)
+```
 
 ## API Endpoints
 
-### POST /api/auth/login
-Login endpoint.
+### API Key Management
+
+#### POST /api/api-keys
+Create a new API key.
 
 **Request**:
 ```json
 {
-  "username": "admin",
-  "password": "admin"
+  "name": "Siri Shortcuts"
 }
 ```
 
 **Response** (200 OK):
 ```json
 {
-  "token": "abc123xyz...",
-  "user": {
-    "id": 1,
-    "username": "admin",
-    "is_admin": true
-  }
+  "key": "theo_a1b2c3d4...",
+  "name": "Siri Shortcuts",
+  "created_at": "2024-01-03T14:23:45Z"
 }
 ```
 
-**Errors**:
-- 400: Missing username/password
-- 401: Invalid credentials or account disabled
+⚠️ **Security Note**: The `key` field is displayed only once. Save it securely.
 
 ---
 
-### POST /api/auth/logout
-Logout endpoint.
-
-**Headers**:
-```
-Authorization: Bearer <token>
-```
+#### GET /api/api-keys
+List all API keys for the authenticated user.
 
 **Response** (200 OK):
 ```json
 {
-  "status": "ok"
+  "keys": [
+    {
+      "id": 1,
+      "name": "Siri Shortcuts",
+      "created_at": "2024-01-03T14:23:45Z",
+      "last_used_at": "2024-01-03T15:30:12Z"
+    }
+  ]
 }
 ```
 
 ---
 
-### GET /api/auth/verify
-Verify session validity.
-
-**Headers**:
-```
-Authorization: Bearer <token>
-```
+#### DELETE /api/api-keys/:id
+Revoke an API key.
 
 **Response** (200 OK):
 ```json
 {
-  "valid": true,
-  "user": {
-    "id": 1,
-    "username": "admin",
-    "is_admin": true
-  }
-}
-```
-
-**Response** (invalid session):
-```json
-{
-  "valid": false
+  "success": true,
+  "message": "API key revoked successfully"
 }
 ```
 
 ---
 
-### POST /api/auth/change-password
-Change user password.
+For session authentication endpoints (login, logout, verify, change-password), see previous Authentication.md documentation.
 
-**Headers**:
-```
-Authorization: Bearer <token>
-```
+## Security
 
-**Request**:
-```json
-{
-  "current_password": "admin",
-  "new_password": "my-secure-password"
-}
-```
+### Password Security
 
-**Response** (200 OK):
-```json
-{
-  "status": "ok"
-}
-```
+Passwords are hashed using **bcrypt** with automatic salt generation.
 
-**Errors**:
-- 400: Missing fields or password too short (min 4 chars)
-- 401: Current password incorrect or invalid session
+### API Key Security
 
-## Password Reset Utility
+API keys are:
+1. **Generated** using `secrets.token_hex(32)` (cryptographically secure)
+2. **Prefixed** with `theo_` for easy identification
+3. **Hashed** using bcrypt before storage
+4. **Displayed once** upon creation
+5. **Verified** using constant-time comparison
 
-If you forget your password and can't log in, use the command-line password reset utility:
+**Key Format**: `theo_` + 64 hexadecimal characters
 
-### Usage
-
-```bash
-cd backend
-source venv/bin/activate  # If using virtual environment
-python reset_password.py <username> <new_password>
-```
-
-### Example
-
-```bash
-# Reset admin password to "mynewpassword"
-python reset_password.py admin mynewpassword
-```
-
-### How It Works
-
-The script:
-1. Connects directly to the SQLite database
-2. Looks up the user by username
-3. Hashes the new password with a fresh salt
-4. Updates the user's password_hash in the database
-5. Confirms the reset was successful
-
-### Requirements
-
-- Password must be at least 4 characters
-- You must have access to the backend directory
-- The database file must be accessible
-
-### Output
-
-```
-✅ Password reset successfully for user 'admin'
-   You can now log in with the new password.
-```
-
-## Frontend Components
-
-### Login Component
-
-Located at: `frontend/src/components/Login.svelte`
-
-Features:
-- Clean, gradient background with centered login box
-- Username/password inputs
-- Error message display
-- Responsive mobile design
-- Auto-stores auth token in localStorage
-
-### Account Settings Tab
-
-Located in: `frontend/src/components/Settings.svelte` (Account tab)
-
-Features:
-- **Change Password Section**:
-  - Current password field
-  - New password field
-  - Confirm password field
-  - Validation (min 4 chars, passwords must match)
-  - Success/error messages
-
-### App Integration
-
-The main `App.svelte` component:
-- Checks authentication on mount using `verifySession()`
-- Shows Login component if not authenticated
-- Shows main app (Chat/Settings) if authenticated
-- Adds Logout button to header
-- Clears session on logout
-
-## Security Considerations
-
-### Current Implementation (Single-User Focus)
-
-✅ **Good for**:
-- Personal deployments
-- Single-user scenarios
-- Internal/private networks
-- Self-hosted environments
-
-⚠️ **Limitations**:
-- SHA-256 is fast (consider bcrypt/argon2 for multi-user)
-- No rate limiting on login attempts
-- No password complexity requirements (min 4 chars only)
-- Session tokens never refreshed (7-day fixed expiration)
-- No CSRF protection
-- No account lockout mechanism
-
-### Recommendations for Production
-
-If deploying publicly or for multiple users, consider:
-
-1. **Stronger Password Hashing**: Use bcrypt or argon2
-2. **Rate Limiting**: Limit login attempts (e.g., 5 per minute)
-3. **Password Requirements**: Enforce complexity (uppercase, numbers, symbols)
-4. **Session Refresh**: Implement rolling session expiration
-5. **HTTPS Only**: Always use HTTPS in production
-6. **CSRF Tokens**: Add CSRF protection for state-changing operations
-7. **Account Lockout**: Temporarily lock accounts after failed login attempts
-8. **Audit Logging**: Log authentication events
-9. **2FA**: Consider two-factor authentication
-
-## Usage Guide
-
-### First-Time Setup
-
-1. Start THEO application
-2. Login screen appears
-3. Enter default credentials:
-   - Username: `admin`
-   - Password: `admin`
-4. Navigate to Settings → Account tab
-5. Change password to something secure
-6. (Optional) Disable admin account after creating your own credentials
-
-### Changing Your Password
-
-1. Navigate to **Settings** → **Account**
-2. Enter your current password
-3. Enter new password (min 4 characters)
-4. Confirm new password
-5. Click "Change Password"
-
-### Resetting a Forgotten Password
-
-If you forget your password:
-
-1. SSH into your server (or access the backend directory locally)
-2. Navigate to the backend directory
-3. Run the password reset script:
-   ```bash
-   cd backend
-   source venv/bin/activate  # If using venv
-   python reset_password.py admin YourNewPassword
-   ```
-4. Log in with the new password
-
-## Deployment Notes
-
-### Environment Variables
-
-No additional environment variables required. Authentication uses the same SQLite database as the rest of THEO.
-
-### Database Migration
-
-The authentication tables are created automatically on first startup. No manual migration needed.
-
-**Migration 018 - User ID Consistency**: Ensures all `user_id` foreign keys throughout the database are consistently typed as Integer. This migration standardizes user references to use numeric IDs (`1`, `2`, etc.) instead of string values, providing better type safety and consistency across all user-related database operations.
-
-### AWS ECS Deployment
-
-Authentication works seamlessly with the S3 database backup system:
-- User accounts persist across deployments
-- Session tokens remain valid after container restarts (as long as database is restored)
-
-### Backing Up User Data
-
-User accounts are stored in the same `theo.db` SQLite database, so they're automatically included in:
-- S3 backups (if configured)
-- Local database backups
-- EFS persistence (if using EFS instead of S3)
+**Storage**: Only bcrypt hash stored in database, never the raw key
 
 ## Troubleshooting
 
-### "Invalid credentials" even with correct password
+### API Key not working
 
-- Check that the user account exists and is enabled
-- Verify the database wasn't reset (losing user accounts)
+- Verify key format starts with `theo_`
+- Check key hasn't been revoked
+- Ensure correct Authorization header format
 - Check backend logs for authentication errors
 
-### Session expires unexpectedly
+### Can't create API keys
 
-- Sessions last for the configured timeout duration (default 7 days)
-- Sessions also expire after inactivity timeout period
-- Check your session timeout setting in **Settings → Account**
-- Check system time on server (session expiration is UTC-based)
-- Verify the `auth_sessions` table has the correct `expires_at` and `last_activity_at` values
-- Each API request resets the inactivity timer by updating `last_activity_at`
-
-### Can't login after deployment
-
-- Ensure database persistence is working (S3 backups or EFS)
-- Check if database was reset to defaults
-- Verify `users` table contains your account
-
-### Forgot password
-
-Use the password reset utility:
-
-```bash
-cd backend
-source venv/bin/activate
-python reset_password.py admin YourNewPassword
-```
-
-This directly updates the password in the database without needing to log in.
+- Must be logged in with session token (not API key)
+- API key creation requires active web session
 
 ## Code References
 
 ### Backend
 
-- **Authentication module**: `backend/auth.py`
-- **Password reset utility**: `backend/reset_password.py`
-- **User database methods**: `backend/core/memory.py` (authentication API)
-- **API endpoints**: `backend/app.py` (authentication endpoints)
+- **Authentication module**: `backend/auth/password.py`
+- **API key routes**: `backend/routes/api_key_routes.py`
+- **Auth routes**: `backend/routes/auth_routes.py`
 
 ### Frontend
 
-- **Login component**: `frontend/src/components/Login.svelte`
 - **Account settings**: `frontend/src/components/Settings.svelte` (Account tab)
-- **API functions**: `frontend/src/lib/api.js` (lines 573-668)
-- **App integration**: `frontend/src/App.svelte` (authentication check and routing)
-
-## Future Enhancements
-
-Potential improvements for future versions:
-
-- [ ] Multi-user support with user management UI
-- [ ] Stronger password hashing (bcrypt/argon2)
-- [ ] Email-based password reset
-- [ ] Two-factor authentication (2FA)
-- [ ] Role-based access control (RBAC)
-- [ ] Session activity log
-- [ ] Remember me checkbox (30-day sessions)
-- [ ] Password complexity requirements
-- [ ] Account lockout after failed attempts
-- [ ] Rate limiting on authentication endpoints
+- **API functions**: `frontend/src/lib/api.js`

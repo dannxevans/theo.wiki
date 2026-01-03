@@ -643,3 +643,289 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 
 **Last Updated**: 2026-01-02
 **Maintained by**: Claude Code sessions
+
+---
+
+## 🆕 Recent Updates (January 2026)
+
+### API Key Authentication (Issue #239)
+
+**What Changed**: Added API key system for Siri Shortcuts and programmatic access.
+
+**Key Files**:
+- `backend/routes/api_key_routes.py` - API key CRUD endpoints
+- `backend/auth/password.py` - Dual authentication (@require_auth decorator)
+- `frontend/src/components/Settings.svelte` - API key management UI
+
+**Database**:
+```sql
+CREATE TABLE api_keys (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    key_hash TEXT NOT NULL,      -- bcrypt hash
+    name TEXT NOT NULL,
+    created_at TIMESTAMP,
+    last_used_at TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+```
+
+**API Key Format**: `theo_<64_hex_characters>`
+
+**Authentication Flow**:
+1. `@require_auth()` decorator checks Authorization header
+2. If starts with `theo_` → API key authentication path
+3. Otherwise → Session token authentication path
+4. Both work on all protected endpoints
+
+**Important**: 
+- API keys displayed only once upon creation
+- Stored as bcrypt hashes (never plaintext)
+- Last used timestamp updated on each use
+- Create/delete only via session token (not API key)
+
+### Context-Aware Planning
+
+**What Changed**: Planning service with weather, traffic, calendar enrichment.
+
+**Key Files**:
+- `backend/core/planning_service.py` - Activity analysis and enrichment
+- `backend/core/actions/planning_handlers.py` - Planning action handler
+- `backend/core/weather_service.py` - OpenWeather API integration
+- `backend/core/traffic_service.py` - HERE Maps traffic API
+- `backend/routes/planning_routes.py` - Planning API endpoints
+
+**Intent Detection**:
+Planning intent now requires **explicit** request language (as of latest update):
+- "Let's plan a trip"
+- "Can you help me schedule..."
+- "I need to plan..."
+
+**No longer triggers** on casual conversation:
+- ❌ "I'm going to the gym tomorrow" (too casual)
+- ✅ "Let's plan my gym visit tomorrow" (explicit)
+
+This change reduced false positives from planning intent detection.
+
+**Planning Flow**:
+1. User requests planning with explicit language
+2. `planning_service.analyze_activity()` extracts location/time
+3. Fetch enrichment data (weather, traffic, calendar conflicts)
+4. Create confirmation with enriched context
+5. User approves → Calendar event created with all context
+
+### Empty Message Filtering
+
+**What Changed**: Anthropic provider now filters empty messages.
+
+**Why**: Siri shortcuts sometimes sent empty content arrays causing API errors.
+
+**Fix** (`backend/providers/anthropic.py`):
+```python
+# Both chat() and stream_chat() methods:
+for m in messages:
+    if not m.get("content") or not m.get("content").strip():
+        continue  # Skip empty messages
+```
+
+### Planning Intent Detection Improvements
+
+**What Changed**: Made planning intent detection more conservative.
+
+**Before** (too broad):
+```python
+planning_keywords = ["going to", "heading to", "visiting", ...]
+# Triggered on: "I'm going to the gym" ❌
+```
+
+**After** (explicit only):
+```python
+explicit_planning_patterns = [
+    r'\b(plan|schedule|organize|set up)\s+',
+    r'\b(let\'?s|can you|help me)\s+(plan|schedule)',
+    r'\bi need a plan',
+]
+# Only triggers on explicit requests ✅
+```
+
+**Location**: `backend/core/intent_classifier.py` lines 309-322
+
+### Voice Provider Singleton Pattern
+
+**What Changed**: Voice routes now use app-level provider_registry singleton.
+
+**Problem**: Creating new ProviderRegistry instances caused "API key not configured" errors.
+
+**Solution** (`backend/routes/voice_routes.py`):
+```python
+# BEFORE (broken):
+registry = ProviderRegistry(memory)  # New instance
+
+# AFTER (fixed):
+from app import provider_registry  # Use singleton
+```
+
+### Testing Updates
+
+**Current Status**: 
+- **752 tests passing** (100%)
+- Coverage: 51%
+
+**Recent Test Fixes**:
+1. Planning handler tests - Updated to expect `None` for missing location/time
+2. Voice route tests - Updated mocking for singleton pattern
+3. Message route tests - Updated for empty text validation
+4. API key route tests - 9 new tests for API key CRUD
+
+**Test Structure**:
+```
+backend/tests/
+├── routes/
+│   ├── test_api_key_routes.py      # API key CRUD tests
+│   ├── test_voice_routes.py        # Voice TTS/STT tests  
+│   ├── test_message_routes.py      # Chat endpoint tests
+│   └── ...
+├── core/
+│   └── actions/
+│       ├── test_planning_handlers.py  # Planning tests
+│       └── ...
+└── conftest.py                      # Shared fixtures
+```
+
+**Key Fixtures**:
+- `auth_headers` - Authorization header with valid session token
+- `test_user` - Default test user (id=1)
+- `auth_token` - Valid auth token string
+
+### Deployment Notes
+
+**AWS IAM Permissions**: ECS deployment requires:
+```json
+{
+  "Effect": "Allow",
+  "Action": [
+    "ecs:DescribeTaskDefinition",
+    "ecs:RegisterTaskDefinition", 
+    "ecs:UpdateService"
+  ],
+  "Resource": "*"
+}
+```
+
+Note: Task definition operations require `Resource: "*"` (AWS limitation).
+
+### Debug Logging
+
+**Siri Shortcuts**: Added debug logging to streaming endpoint:
+```python
+# backend/routes/message_routes.py:58
+logging.info(f"[STREAM] Received - text: '{text}', params: {dict(request.args)}")
+```
+
+Check logs when troubleshooting Siri integration issues.
+
+---
+
+## ⚡ Quick Commands
+
+### Reset Everything
+```bash
+# Backend
+cd backend
+rm theo.db
+python app.py  # Creates fresh DB with migrations
+
+# Frontend  
+cd frontend
+rm -rf node_modules package-lock.json
+npm install
+```
+
+### Run Specific Tests
+```bash
+cd backend
+
+# API key tests
+pytest tests/routes/test_api_key_routes.py -v
+
+# Planning tests
+pytest tests/core/actions/test_planning_handlers.py -v
+
+# All route tests
+pytest tests/routes/ -v
+
+# With coverage
+pytest --cov=routes --cov=core --cov-report=html
+```
+
+### Check Recent Changes
+```bash
+# Last 10 commits
+git log --oneline -10
+
+# Recent file changes
+git diff HEAD~5 --stat
+
+# Who changed what
+git blame backend/core/intent_classifier.py
+```
+
+---
+
+## 🔍 Debugging Tips
+
+### API Key Issues
+
+1. **Check format**: Must start with `theo_`
+2. **Check hash**: Stored as bcrypt in `api_keys` table
+3. **Check logs**: `[AUTH]` prefix shows authentication flow
+4. **Test endpoint**: `curl -H "Authorization: Bearer theo_xxx" http://localhost:1066/api/chat`
+
+### Planning Intent False Positives
+
+1. **Check patterns**: `backend/core/intent_classifier.py` lines 309-322
+2. **Test classification**: Add logging to `classify()` method
+3. **Verify triggers**: Should only fire on explicit "plan", "schedule", "organize"
+
+### Empty Message Errors
+
+1. **Check Anthropic provider**: Lines 45-46, 110-111 in `backend/providers/anthropic.py`
+2. **Check content filtering**: Should skip messages with empty/whitespace content
+3. **Inspect request**: Look for `[STREAM]` logs showing received parameters
+
+### Voice Issues
+
+1. **Check singleton**: `voice_routes.py` should import `from app import provider_registry`
+2. **Verify OpenAI config**: Provider registry must have OpenAI provider with API key
+3. **Test directly**: `curl http://localhost:1066/api/voice/tts/test`
+
+---
+
+## 📝 Common Patterns
+
+### Adding a New Route
+
+1. Create blueprint file in `backend/routes/`
+2. Add `@require_auth()` decorator for protected endpoints
+3. Register blueprint in `backend/app.py`
+4. Create tests in `backend/tests/routes/`
+5. Update API Reference wiki
+
+### Adding a New Migration
+
+1. Create `backend/migrations/migration_XXX_description.py`
+2. Implement `run_migration(cursor)` function
+3. Migration runs automatically on app startup
+4. Test with fresh database
+
+### Adding a New Intent
+
+1. Add keywords to `backend/core/intent_classifier.py`
+2. Add intent to `INTENT_PROVIDER_MAPPING` in `backend/core/router.py`
+3. Test classification with various inputs
+4. Update documentation
+
+---
+
+**Last Updated**: January 3, 2026
+
