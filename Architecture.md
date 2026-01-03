@@ -193,8 +193,12 @@ Modular voice capabilities with provider abstraction:
 **Text-to-Speech:**
 - Abstract base interface (`tts_base.py`)
 - OpenAI TTS implementation (`tts_openai.py`)
+- **Streaming audio playback** ⚡ NEW - 10x faster time to audio
 - 6 premium voices with speed control (0.25x - 4.0x)
 - MP3, Opus, AAC, FLAC format support
+- Two modes:
+  - **Streaming mode** (`synthesize_stream()`): 2-3 second latency, progressive playback
+  - **Buffered mode** (`synthesize()`): Complete audio generation before return
 
 **Speech-to-Text:**
 - Abstract base interface (`stt_base.py`)
@@ -202,11 +206,20 @@ Modular voice capabilities with provider abstraction:
 - Multi-language transcription support
 - High accuracy (>95%) with verbose JSON response
 
+**Streaming TTS Architecture (NEW - January 2026):**
+- **Backend**: Uses OpenAI's `with_streaming_response.create()` API
+- **Chunks**: 4KB audio chunks streamed as generated
+- **Endpoint**: `/api/voice/tts/stream` (Flask streaming response)
+- **Frontend**: MediaSource Extensions for progressive audio playback
+- **Fallback**: Automatic fallback to buffered mode if browser doesn't support MediaSource
+- **Performance**: Audio starts in 2-3 seconds vs 25+ seconds (10x improvement)
+
 **Benefits:**
 - Provider-agnostic architecture
 - Easy to add new TTS/STT providers
 - Comprehensive error handling
 - Health monitoring built-in
+- Significantly improved user experience with streaming
 
 ---
 

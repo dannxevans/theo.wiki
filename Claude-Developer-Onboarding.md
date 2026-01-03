@@ -210,7 +210,56 @@ Current migrations in `run_migrations.py`:
 
 ## 🚀 Recent Major Features
 
-### 1. User ID Standardization (Migration 018) - January 2026
+### 1. Streaming TTS (Issue #268) - January 3, 2026 ⚡
+Implemented streaming audio playback for Text-to-Speech, reducing audio latency from 25+ seconds to 2-3 seconds (10x improvement).
+
+**Changes:**
+- Added `synthesize_stream()` method to `OpenAITTSProvider`
+- New `/api/voice/tts/stream` endpoint using Flask's `stream_with_context()`
+- Frontend MediaSource Extensions integration for progressive audio playback
+- Automatic fallback to buffered mode for unsupported browsers
+- 8 comprehensive tests added (100% passing)
+
+**Technical Implementation:**
+```python
+# Backend: OpenAI SDK streaming API
+with self.client.audio.speech.with_streaming_response.create(
+    model=self.model,
+    voice=voice,
+    input=text,
+    speed=speed,
+    response_format=output_format
+) as response:
+    for audio_chunk in response.iter_bytes(chunk_size=4096):
+        yield audio_chunk
+```
+
+**Frontend Integration:**
+- `MediaSourceAudioStreamer.js` - Progressive playback with MediaSource API
+- Buffers audio chunks as they arrive
+- Starts playback after first chunk (~2-3 seconds)
+- Seamless streaming without gaps
+
+**Key Files:**
+- `backend/voice/tts_openai.py` - Streaming implementation (lines 190-279)
+- `backend/routes/voice_routes.py` - `/tts/stream` endpoint (lines 175-254)
+- `frontend/src/lib/MediaSourceAudioStreamer.js` - Progressive playback
+- `frontend/src/components/VoiceControls.svelte` - UI integration
+- `backend/tests/voice/test_tts_streaming.py` - Test suite (8 tests)
+- `dev-docs/streaming-tts-implementation-summary.md` - Technical documentation
+- `dev-docs/progressive-tts-chunking-future-enhancement.md` - Future improvements
+
+**Performance:**
+- **Before**: 25-30 seconds to first audio
+- **After**: 2-3 seconds to first audio
+- **Improvement**: 10x faster perceived latency
+- **Cost**: Identical to buffered mode ($15/1M characters)
+
+**CodeQL Security:**
+- Added suppressions for false positives (AI response tokens logged, not credentials)
+- Proper error handling with Flask framework delegation
+
+### 2. User ID Standardization (Migration 018) - January 2026
 Fixed critical inconsistency where user_id was stored as both String and Integer across different tables.
 
 **Changes:**

@@ -805,7 +805,9 @@ Update work subtab configuration.
 
 ### POST `/api/voice/tts`
 
-Convert text to speech (Text-to-Speech).
+Convert text to speech (Text-to-Speech) - Buffered mode.
+
+**Note**: For faster audio playback, use `/api/voice/tts/stream` instead.
 
 **Headers:**
 ```
@@ -839,6 +841,73 @@ Content-Type: audio/mpeg
 **Errors:**
 - `400` - Missing or invalid parameters
 - `500` - TTS synthesis failed or provider not configured
+
+---
+
+### POST `/api/voice/tts/stream` ⚡ NEW
+
+Convert text to speech with streaming audio delivery for faster playback.
+
+**Performance**: Audio playback starts in 2-3 seconds (vs 25+ seconds for buffered mode).
+
+**Headers:**
+```
+Authorization: Bearer {token}
+```
+
+**Request:**
+```json
+{
+  "text": "Hello, how can I help you today?",
+  "voice": "alloy",
+  "speed": 1.0,
+  "output_format": "mp3"
+}
+```
+
+**Parameters:**
+- `text` (required): Text to synthesize
+- `voice` (optional): Voice ID (default: "alloy")
+  - Options: `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`
+- `speed` (optional): Playback speed 0.25-4.0 (default: 1.0)
+- `output_format` (optional): Audio format (default: "mp3")
+  - Options: `mp3`, `opus`, `aac`, `flac`
+
+**Response (200 OK):**
+```
+Content-Type: audio/mpeg
+Transfer-Encoding: chunked
+[Streaming binary audio chunks]
+```
+
+**Streaming Behavior:**
+- Audio chunks streamed as generated (4KB chunks)
+- Client can begin playback immediately using MediaSource Extensions
+- Total audio size same as buffered mode, but delivered progressively
+
+**Errors:**
+- `400` - Missing or invalid parameters
+- `401` - Unauthorized (missing or invalid token)
+- `500` - TTS synthesis failed or provider not configured
+
+**Example Usage (JavaScript):**
+```javascript
+const response = await fetch('/api/voice/tts/stream', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    text: "Hello, this is streaming audio",
+    voice: "alloy",
+    speed: 1.0
+  })
+});
+
+const reader = response.body.getReader();
+// Process chunks with MediaSource API for progressive playback
+```
 
 ---
 
