@@ -20,6 +20,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
+- [[WHOOP Integration]] - Fitness tracker for sleep, recovery, and workout insights (NEW)
 - [[Proactive Notifications]] - Calendar and email awareness with background monitoring
 - [[Voice Features]] - Text-to-Speech and Speech-to-Text
 - [[OpenWeather Integration]] - Real-time weather data with location resolution (NEW)
@@ -130,6 +131,17 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **LLM Formatting**: Conversational routing responses with helpful suggestions
 - **Routine Integration**: Routing actions in "Commute Check" and "Good Morning" workflows
 
+### WHOOP Integration (NEW - January 2026)
+- **Sleep Queries**: Performance percentage, efficiency, time in bed, wake time
+- **Recovery Queries**: Recovery score (0-100%), HRV, resting heart rate, SpO2, skin temperature
+- **Workout Queries**: Sport type, strain score, duration, heart rate, calories burned
+- **Proactive Notifications**: Automated stress/recovery alerts, sleep summaries, workout summaries
+- **Medical Guardrails**: Observational language only, no medical advice or diagnosis
+- **LLM Processing**: All responses processed through lightweight LLM for natural summaries
+- **Routine Integration**: 3 WHOOP actions (sleep, recovery, workout) for automated workflows
+- **OAuth 2.0**: Per-user credentials with automatic token refresh
+- **Duration Fallbacks**: Multi-level extraction strategy for robust data handling
+
 ### Action Confirmations
 - Two-step approval workflow for external actions
 - UI approval widgets for calendar and email operations
@@ -149,7 +161,7 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Backend**: Python 3.9+ / Flask / SQLAlchemy
 - **Frontend**: Svelte / Vite
 - **Database**: SQLite with S3 backup support
-- **Tests**: 692 backend tests passing (1 skipped) - 99.86% success rate
+- **Tests**: 812 backend tests passing (1 skipped) - 99.88% success rate
 - **Coverage**: 50.27% backend coverage
 - **Frontend Tests**: Removed (were causing more issues than value)
 - See [[Test Results]] for detailed test status
@@ -194,6 +206,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: January 2, 2026
+**Last Updated**: January 5, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.
