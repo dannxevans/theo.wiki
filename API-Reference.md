@@ -1238,6 +1238,176 @@ Comprehensive health overview.
 
 ---
 
+## 🔍 Database Audit
+
+Admin-only endpoints for inspecting conversation history and debugging LLM responses.
+
+**Authentication**: Session token required (API keys not supported)
+**Authorization**: Admin only (`is_admin=true`)
+
+For complete documentation, see [Database Audit](Database-Audit.md).
+
+### GET `/api/audit/sessions`
+
+List all conversation sessions with filtering and pagination.
+
+**Query Parameters:**
+- `limit` (integer, optional): Number of sessions to return (default: 50, max: 500)
+- `offset` (integer, optional): Number of sessions to skip (default: 0)
+- `mode` (string, optional): Filter by mode ("work" or "personal")
+- `start_date` (ISO datetime, optional): Filter sessions created after this date
+- `end_date` (ISO datetime, optional): Filter sessions created before this date
+- `user_id` (integer, optional): Filter by user ID
+
+**Response (200 OK):**
+```json
+{
+  "sessions": [
+    {
+      "id": "session-123",
+      "title": "Planning meeting discussion",
+      "mode": "work",
+      "classification": null,
+      "user_id": 1,
+      "created_at": "2026-01-05T10:30:00",
+      "updated_at": "2026-01-05T10:45:00",
+      "turn_count": 12
+    }
+  ],
+  "total": 150,
+  "limit": 50,
+  "offset": 0,
+  "has_more": true
+}
+```
+
+**Errors:**
+- `400` - Invalid parameters
+- `401` - Invalid/missing token
+- `403` - Not admin
+
+---
+
+### GET `/api/audit/sessions/:session_id/turns`
+
+Get all conversation turns for a specific session.
+
+**Path Parameters:**
+- `session_id` (string): Session ID to fetch turns for
+
+**Query Parameters:**
+- `limit` (integer, optional): Number of turns to return (default: 100, max: 1000)
+- `offset` (integer, optional): Number of turns to skip (default: 0)
+- `role` (string, optional): Filter by role ("user" or "assistant")
+- `provider_id` (string, optional): Filter by provider ID
+- `model` (string, optional): Filter by model name
+
+**Response (200 OK):**
+```json
+{
+  "session": {
+    "id": "session-123",
+    "title": "Planning meeting discussion",
+    "mode": "work"
+  },
+  "turns": [
+    {
+      "id": 456,
+      "session_id": "session-123",
+      "role": "user",
+      "content": "What's on my calendar tomorrow?",
+      "created_at": "2026-01-05T10:30:00",
+      "provider_id": null,
+      "model": null,
+      "intent": "calendar",
+      "metadata": null,
+      "planning_metadata": null,
+      "routine_name": null,
+      "routine_actions": null,
+      "full_request_context": null
+    },
+    {
+      "id": 457,
+      "session_id": "session-123",
+      "role": "assistant",
+      "content": "You have a meeting at 9 AM...",
+      "created_at": "2026-01-05T10:30:05",
+      "provider_id": "claude-sonnet",
+      "model": "claude-sonnet-4.5",
+      "intent": "calendar",
+      "metadata": {"tokens": 450},
+      "planning_metadata": null,
+      "routine_name": null,
+      "routine_actions": null,
+      "full_request_context": [
+        {
+          "role": "system",
+          "content": "You are THEO, a helpful AI assistant..."
+        },
+        {
+          "role": "user",
+          "content": "What's on my calendar tomorrow?"
+        }
+      ]
+    }
+  ],
+  "total": 12,
+  "limit": 100,
+  "offset": 0,
+  "has_more": false
+}
+```
+
+**Errors:**
+- `400` - Invalid parameters
+- `401` - Invalid/missing token
+- `403` - Not admin
+- `404` - Session not found
+
+---
+
+### GET `/api/audit/stats`
+
+Get overall database statistics.
+
+**Response (200 OK):**
+```json
+{
+  "total_sessions": 234,
+  "total_turns": 1847,
+  "sessions_by_mode": {
+    "work": 156,
+    "personal": 78
+  },
+  "turns_by_role": {
+    "user": 924,
+    "assistant": 923
+  },
+  "turns_by_provider": {
+    "claude-sonnet": 456,
+    "gpt-4o": 234,
+    "grok-2": 123
+  },
+  "turns_by_model": {
+    "claude-sonnet-4.5": 456,
+    "gpt-4o": 234,
+    "grok-2": 123
+  },
+  "turns_by_intent": {
+    "general": 678,
+    "calendar": 123,
+    "email": 89,
+    "planning": 45
+  }
+}
+```
+
+**Errors:**
+- `401` - Invalid/missing token
+- `403` - Not admin
+
+---
+
 ## 📊 Error Responses
 
 All error responses follow this format:

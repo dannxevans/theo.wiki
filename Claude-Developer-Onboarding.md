@@ -814,24 +814,73 @@ registry = ProviderRegistry(memory)  # New instance
 from app import provider_registry  # Use singleton
 ```
 
+### Database Audit Feature (Issue #290) - January 5, 2026
+
+**What Changed**: Admin-only interface to inspect all conversation sessions and turns, plus full LLM request context capture for debugging.
+
+**Key Files**:
+- `backend/routes/audit_routes.py` - Audit API endpoints (NEW - 445 lines)
+- `backend/core/memory/schema.py` - Added `full_request_context` column
+- `backend/migrations/021_add_full_request_context.py` - Migration (NEW)
+- `frontend/src/components/settings/DatabaseAuditSettings.svelte` - Audit UI (NEW - 774 lines)
+- `backend/core/router.py` - Captures full request context in streaming and non-streaming responses
+- `backend/routes/message_routes.py` - Passes through full_request_context in streaming case
+
+**Features**:
+1. **Session List**: View all conversations with filtering (mode, date range, user), pagination
+2. **Turn Viewer**: Inspect individual conversation turns with full metadata
+3. **Full LLM Request Context**: Expandable view of exact message array sent to LLM
+4. **Statistics Dashboard**: Database stats (sessions, turns, providers, models, intents)
+
+**Full Request Context Capture**:
+Every assistant turn now stores the complete message array sent to the LLM:
+```python
+full_request_context = [
+  {"role": "system", "content": "You are THEO..."},
+  {"role": "user", "content": "Previous message"},
+  {"role": "assistant", "content": "Previous response"},
+  {"role": "user", "content": "Current message"}
+]
+```
+
+**Data Flow**:
+1. Router builds: `context.build(session_id, user_text)` → `messages`
+2. Router captures: `full_request_context = [{"role": "system", "content": system_prompt}] + messages`
+3. Returns in response dict: `{"text": ..., "full_request_context": full_request_context}`
+4. Context manager extracts: `full_request_context = assistant_text.get("full_request_context")`
+5. Stored as JSON: `sessions.save_turn(..., full_request_context=context)`
+6. Audit API returns: `json.loads(row["full_request_context"])`
+7. Frontend displays: Expandable panel with role-based color coding
+
+**Access Control**: All endpoints require `is_admin(memory, user)` - admin-only feature
+
+**Use Cases**:
+- Debug unexpected LLM responses by viewing exact context sent
+- Verify system prompts are correct
+- Identify missing conversation context
+- Audit prompts being sent to LLMs
+- Troubleshoot hallucinations or context issues
+
 ### Testing Updates
 
-**Current Status**: 
-- **752 tests passing** (100%)
+**Current Status**:
+- **779 tests passing** (100%)  ← Updated from 752
 - Coverage: 51%
 
-**Recent Test Fixes**:
-1. Planning handler tests - Updated to expect `None` for missing location/time
-2. Voice route tests - Updated mocking for singleton pattern
-3. Message route tests - Updated for empty text validation
-4. API key route tests - 9 new tests for API key CRUD
+**Recent Test Additions**:
+1. **Database Audit tests** - 27 total (25 audit routes + 2 full_request_context)
+2. Planning handler tests - Updated to expect `None` for missing location/time
+3. Voice route tests - Updated mocking for singleton pattern
+4. Message route tests - Updated for empty text validation
+5. API key route tests - 9 new tests for API key CRUD
 
 **Test Structure**:
 ```
 backend/tests/
 ├── routes/
+│   ├── test_audit_routes.py        # Database audit tests (27 tests)
 │   ├── test_api_key_routes.py      # API key CRUD tests
-│   ├── test_voice_routes.py        # Voice TTS/STT tests  
+│   ├── test_voice_routes.py        # Voice TTS/STT tests
 │   ├── test_message_routes.py      # Chat endpoint tests
 │   └── ...
 ├── core/
@@ -976,5 +1025,5 @@ git blame backend/core/intent_classifier.py
 
 ---
 
-**Last Updated**: January 3, 2026
+**Last Updated**: January 5, 2026
 
