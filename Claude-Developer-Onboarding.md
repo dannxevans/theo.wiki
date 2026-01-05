@@ -259,7 +259,96 @@ with self.client.audio.speech.with_streaming_response.create(
 - Added suppressions for false positives (AI response tokens logged, not credentials)
 - Proper error handling with Flask framework delegation
 
-### 2. User ID Standardization (Migration 018) - January 2026
+### 2. WHOOP Fitness Integration - January 5, 2026 🏃
+Integrated WHOOP fitness trackers for health and recovery insights with natural language queries and proactive notifications.
+
+**Features:**
+- **Sleep Queries**: Performance, efficiency, time in bed, wake time
+- **Recovery Queries**: Recovery score, HRV, resting HR, SpO2, skin temp
+- **Workout Queries**: Sport type, strain, duration, heart rate, calories
+- **Proactive Notifications**: Automated stress/recovery alerts, sleep summaries, workout summaries
+- **Routines Integration**: WHOOP actions available in automated workflows
+
+**Technical Implementation:**
+```python
+# WHOOP Client with automatic token refresh
+class WHOOPClient:
+    BASE_URL = 'https://api.prod.whoop.com/developer/v2'
+
+    def get_latest_sleep() -> Dict
+    def get_latest_recovery() -> Dict  # V2 API with HRV
+    def get_latest_workout() -> Dict
+
+# Factory with automatic token management
+class WHOOPClientFactory:
+    def get_client(user_id) -> WHOOPClient
+    # Automatically refreshes expired tokens
+```
+
+**Duration Extraction with Fallbacks:**
+```python
+# Multiple fallback strategies for robust data extraction
+1. Check score.total_in_bed_time_milli or score.duration_milli
+2. Check top-level total_in_bed_time_milli or duration_milli
+3. Calculate from start/end timestamps
+4. Default to 0 if all methods fail
+```
+
+**LLM Processing:**
+All query responses processed through lightweight LLM (system intent):
+- Converts technical data to conversational summaries
+- Maintains medical guardrails (observational language only)
+- Concise 2-3 sentence responses
+- Fallback to raw data if LLM fails
+
+**Routines Integration:**
+Three WHOOP actions available for automated workflows:
+- `whoop_sleep` → "How did I sleep last night?"
+- `whoop_recovery` → "How recovered am I?"
+- `whoop_workout` → "How was my last workout?"
+
+**Medical Guardrails:**
+- Observational language only (no medical advice)
+- No diagnosis or treatment recommendations
+- Privacy-first with encrypted token storage
+- User-controlled access revocation
+
+**Key Files:**
+- `backend/core/actions/whoop_handlers.py` - Query handlers with LLM processing
+- `backend/services/whoop_client.py` - WHOOP API v2 client with token refresh
+- `backend/auth/whoop_oauth.py` - OAuth flow (per-user database config)
+- `backend/core/proactive/whoop_stress_service.py` - Stress/recovery notifications
+- `backend/core/proactive/whoop_sleep_service.py` - Sleep summaries
+- `backend/core/proactive/whoop_workout_service.py` - Workout summaries
+- `backend/core/routines/executor.py` - Routines integration (lines 162-164, 275-303)
+- `frontend/src/components/settings/WHOOPSettings.svelte` - OAuth UI
+- `frontend/src/components/settings/RoutinesSettings.svelte` - WHOOP actions (lines 100-118)
+- `frontend/src/components/Chat.svelte` - Footer attribution with processing model (lines 65-88)
+
+**OAuth Configuration:**
+- Per-user credentials stored in database preferences
+- Client ID, Client Secret, Redirect URI configurable per user
+- Scopes: read:recovery, read:sleep, read:workout, read:cycles
+
+**Test Coverage:**
+- Routine executor tests for all 3 WHOOP actions (100% passing)
+- Integration tests: 812 passed, 1 skipped
+
+**Example Query:**
+```
+User: "How did I sleep last night?"
+
+System:
+1. Fetches latest sleep from WHOOP API v2
+2. Extracts performance (85%), efficiency (92%), duration (8.0 hours)
+3. Processes through lightweight LLM with medical guardrails
+4. Returns: "You slept well last night with 85% performance and 92%
+   efficiency over 8 hours. Your recovery metrics look solid!"
+
+Footer: "Sonnet-4.5 · WHOOP · Live Data"
+```
+
+### 3. User ID Standardization (Migration 018) - January 2026
 Fixed critical inconsistency where user_id was stored as both String and Integer across different tables.
 
 **Changes:**
