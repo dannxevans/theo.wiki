@@ -83,8 +83,10 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Calendar**: Read, create, update, delete events with context-aware enrichment
 - **Context-Aware Planning**: Real-time weather and traffic data for calendar events
 - **Email**: Read, compose, reply, send with LLM assistance
+- **Tasks (To Do)**: Read, create, complete tasks with LLM summarization (NEW - January 2026)
 - **Proactive Notifications**: Background monitoring for calendar reminders and important emails
 - **OAuth 2.0**: Secure authentication with automatic token refresh
+- **Routine Integration**: Tasks available in automated workflows alongside calendar and email
 
 ### Memory & Context
 - Structured memory (facts, preferences, goals, context)
@@ -102,9 +104,9 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **Multi-Action Workflows**: Bundle 3-5 actions into single trigger phrase
 - **Location Resolution**: Automatically resolves "home" and "work" from memory
 - **Intelligent Consolidation**: LLM formats results into cohesive response
-- **12+ Action Types**: Weather, routing, calendar, email, custom LLM prompts
+- **17+ Action Types**: Weather, routing, calendar, email, tasks, WHOOP, custom LLM prompts
 - **Real-time Execution**: Streams results via SSE
-- **Example**: "Good Morning" → Calendar + Weather + Email summary in one response
+- **Example**: "Good Morning" → Calendar + Weather + Email + Tasks summary in one response
 
 ### Chat Controls (NEW - v1.0)
 - **Regenerate**: Re-run query for fresh AI response
@@ -206,6 +208,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: January 5, 2026
+**Last Updated**: January 6, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.

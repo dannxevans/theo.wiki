@@ -884,6 +884,104 @@ explicit_planning_patterns = [
     r'\bi need a plan',
 ]
 # Only triggers on explicit requests ✅
+
+### Microsoft 365 Tasks Integration (Issue #291)
+
+**What Changed**: Full integration with Microsoft To Do API for task management.
+
+**Key Files**:
+- `backend/actions/m365_provider.py` - Added 5 task methods (read, create, update, complete, delete)
+- `backend/core/actions/task_handlers.py` - Task-specific action handlers with LLM summarization
+- `backend/core/intent_classifier.py` - Task intent patterns with false positive prevention
+- `backend/core/action_router.py` - Registered task handlers
+- `backend/core/router.py` - Added TASK_INTENTS hardcoded list (workaround for Issue #216)
+- `backend/core/confirmation_manager.py` - Task confirmation workflow
+- `backend/core/routines/executor.py` - Added 5 task actions for routines
+- `frontend/src/components/settings/RoutinesSettings.svelte` - Task action UI options
+
+**OAuth Scope**: Added `Tasks.ReadWrite` to M365 OAuth SCOPES list in `backend/auth/m365_oauth.py`
+
+**Natural Language Triggers**:
+- "Add a task: Call Mom tomorrow"
+- "Today's tasks"
+- "This week's tasks"
+- "Mark 'Brendan - Gym' as complete"
+
+**Output Format**: Routes through lightweight LLM for summarization
+```
+"You have 1 task due this week. You need to get to the gym with Brendan, due January 7th, 2026."
+via Action Router · Read tasks week
+```
+
+**Critical Fixes Required**:
+
+1. **DateTime Parsing Issue** - Microsoft returns 7-decimal timestamps, Python supports only 6:
+```python
+# backend/core/actions/task_handlers.py (lines 20-63)
+def parse_m365_task_datetime(date_str: str) -> datetime:
+    """Parse Microsoft To Do datetime strings which can have 7 decimal places."""
+    # Truncate fractional seconds to 6 digits: 2026-01-07T00:00:00.0000000
+    if len(fractional) > 6:
+        fractional = fractional[:6]
+```
+
+2. **Invalid $select Parameter** - Microsoft To Do API doesn't support $select (unlike Calendar/Email APIs):
+```python
+# backend/actions/m365_provider.py (lines 758-761)
+# Note: Microsoft To Do API doesn't support $select parameter
+params = {"$top": 100}  # NO $select like Calendar/Email
+```
+
+3. **Routing to ActionRouter** - Task intents not in database yet, need hardcoded list:
+```python
+# backend/core/router.py (lines 1322-1329)
+TASK_INTENTS = ["read_tasks", "read_tasks_today", "read_tasks_week",
+                "create_task", "complete_task", "update_task", "delete_task"]
+all_action_intents = action_intents + TASK_INTENTS
+```
+
+**Confirmation Flow**:
+```python
+# backend/core/actions/task_handlers.py (lines 388-402)
+return {
+    "text": f"{confirmation_msg}\n\nI've created a confirmation request.",
+    "provider": "action_router",
+    "model": None,
+    "task_type": "create_task",
+    "metadata": {
+        "confirmation_id": confirmation["confirmation_id"],
+        "action_id": confirmation["action_id"],
+        "requires_confirmation": True,
+        "confirmation_message": confirmation_msg,
+        "expires_at": expires_at,
+        "action_type": "create_task",
+        "action_category": "task"
+    }
+}
+```
+
+**Routines Integration**:
+Tasks are available in automated workflows with 5 action types:
+- `tasks_read` - Show all tasks
+- `tasks_today` - Show tasks due today
+- `tasks_week` - Show tasks due this week
+- `create_task` - Create a new task
+- `complete_task` - Mark task as complete
+
+Example "Good Morning" routine can now include task summary alongside calendar, weather, and email.
+
+**Database Schema**: Uses existing `m365_tokens` table, no new tables required.
+
+**LLM Summarization**:
+- Routes through lightweight LLM provider for friendly task summaries
+- Fallback to basic format if LLM API call fails
+- Consistent with email handler behavior
+
+**Important Notes**:
+- Microsoft To Do API has different parameter support than Calendar/Email APIs (no $select)
+- 7-decimal timestamp format requires custom parsing helper
+- Task intents currently hardcoded in router.py until database migration (Issue #216)
+- All task operations require M365 connection with Tasks.ReadWrite scope
 ```
 
 **Location**: `backend/core/intent_classifier.py` lines 309-322

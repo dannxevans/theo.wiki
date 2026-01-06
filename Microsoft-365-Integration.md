@@ -1,6 +1,6 @@
 # Microsoft 365 Integration Guide
 
-This guide covers the setup, configuration, and usage of THEO's Microsoft 365 integration for calendar and email operations.
+This guide covers the setup, configuration, and usage of THEO's Microsoft 365 integration for calendar, email, and task operations.
 
 ---
 
@@ -9,6 +9,7 @@ This guide covers the setup, configuration, and usage of THEO's Microsoft 365 in
 THEO integrates with Microsoft 365 via the Microsoft Graph API v1.0, providing:
 - **Calendar Management**: Read, create, update, and delete calendar events
 - **Email Operations**: Read emails, compose with LLM assistance, send, and reply
+- **Task Management (To Do)**: Read, create, and complete tasks with LLM summarization (NEW - January 2026)
 - **OAuth 2.0 Authentication**: Secure token-based authentication with automatic refresh
 - **Two-Step Approval**: Confirm actions before execution
 
@@ -43,6 +44,7 @@ After registration, configure API permissions:
    - `Calendars.ReadWrite` - Read and write calendar events
    - `Mail.ReadWrite` - Read and write mail
    - `Mail.Send` - Send mail as the user
+   - `Tasks.ReadWrite` - Read and write tasks (NEW - January 2026)
    - `User.Read` - Read user profile (basic)
    - `offline_access` - Maintain access to data
 
@@ -219,6 +221,69 @@ THEO will:
 
 ---
 
+## Task Features (NEW - January 2026)
+
+THEO integrates with Microsoft To Do to help you manage tasks naturally through conversation.
+
+### Reading Tasks
+
+```
+"This week's tasks"
+"Today's tasks"
+"Show me my tasks"
+```
+
+THEO will:
+- Fetch tasks from Microsoft To Do
+- Filter by date range (today, this week, or all)
+- Generate an LLM summary with conversational formatting
+- Display task status, importance, and due dates
+- Handle Microsoft's 7-decimal datetime format correctly
+
+**Example Output:**
+> "You have 1 task due this week. You need to get to the gym with Brendan, due January 7th, 2026."
+
+### Creating Tasks
+
+```
+"Add a task: Call Mom tomorrow"
+"Create a task to review the quarterly report by Friday"
+"Make a task: Buy groceries"
+```
+
+THEO will:
+- Extract task title, description, due date, and importance from your message
+- Format a confirmation message
+- Show Approve/Reject buttons in the UI
+- Create the task in Microsoft To Do upon approval
+
+**Confirmation Example:**
+> I'll create this task for you:
+> Title: Call Mom
+> Due: Tomorrow at 9:00 AM
+>
+> [Approve] [Reject]
+
+### Completing Tasks
+
+```
+"Mark 'Brendan - Gym' as complete"
+"Complete the task about the quarterly report"
+```
+
+THEO will:
+- Search for matching tasks by title
+- Mark the task as completed in Microsoft To Do
+- Confirm the completion
+
+### Task Limitations
+
+- Microsoft To Do API does not support the `$select` parameter (unlike Calendar/Email APIs)
+- All task data is fetched, then filtered client-side
+- Maximum 100 tasks per query (pagination available)
+
+---
+
 ## Technical Details
 
 ### OAuth 2.0 Flow
@@ -254,6 +319,11 @@ The M365 Provider supports these action types:
 | `draft_email` | Create draft | `to`, `subject`, `body` |
 | `send_draft_email` | Send draft | `draft_id` |
 | `delete_draft_email` | Delete draft | `draft_id` |
+| `read_tasks` | Fetch all tasks | None |
+| `read_tasks_today` | Fetch tasks due today | None |
+| `read_tasks_week` | Fetch tasks due this week | None |
+| `create_task` | Create new task | `title`, `description`, `due_date`, `importance` |
+| `complete_task` | Mark task complete | `task_id` |
 
 ---
 
