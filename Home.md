@@ -15,6 +15,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Lightweight LLM System Intent]] - Understanding the "system" intent for internal tasks
 - [[Memory System]] - Structured memory and context management
 - [[Work and Personal Modes]] - Dual-mode configuration
+- [[Session Folders and Archiving]] - Organize sessions with custom folders and drag-and-drop (NEW)
 - [[Routines]] - Multi-action workflows with intelligent consolidation (NEW)
 - [[Chat Controls]] - Regenerate, edit, copy, and rate AI responses (NEW)
 
@@ -99,6 +100,15 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - Work subtabs: Conversation, Code Development, Email Rewrites
 - Mode-specific system prompts and provider preferences
 - **100% UK Government OFFICIAL classification compliant**
+
+### Session Folders and Archiving (NEW - v1.1)
+- **Custom Folders**: Organize sessions by project, topic, or client
+- **Archive System**: Built-in Archive folder for old conversations
+- **Drag-and-Drop**: Move sessions between folders with intuitive drag-and-drop
+- **Collapsible Folders**: Expand/collapse folders to manage screen space
+- **State Persistence**: Folder collapsed states saved per user
+- **One-Click Archive**: Archive button on every chat item
+- **Time Groupings**: TODAY, YESTERDAY, EARLIER labels within folders
 
 ### Routines (NEW - v1.0)
 - **Multi-Action Workflows**: Bundle 3-5 actions into single trigger phrase
