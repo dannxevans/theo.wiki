@@ -10,6 +10,7 @@ THEO supports multiple AI providers:
 
 - **OpenAI** - GPT-4, GPT-3.5, etc.
 - **Anthropic** - Claude Sonnet, Opus, Haiku
+- **Perplexity** - Sonar models with real-time web search
 - **Mock** - Testing provider (no API calls)
 
 ---
@@ -23,8 +24,9 @@ Navigate to **Settings → AI Providers**:
 1. Click **"Add Provider"**
 2. Fill in details:
    - **Provider ID**: Unique identifier (e.g., `openai-gpt4`)
-   - **Type**: `openai`, `anthropic`, or `mock`
-   - **Model**: Model name (e.g., `gpt-4`, `claude-sonnet-4.5`)
+   - **Name**: Display name (e.g., `Sonar-Small`)
+   - **Type**: `openai`, `anthropic`, `perplexity`, or `mock`
+   - **Model**: Model name (e.g., `gpt-4`, `claude-sonnet-4.5`, `sonar`)
    - **API Key**: Your API key
    - **Base URL**: API endpoint (optional, uses default)
 3. Click **"Save"**
@@ -43,15 +45,27 @@ Base URL: https://api.openai.com/v1
 **Anthropic Claude Sonnet:**
 ```
 Provider ID: anthropic-sonnet
+Name: Sonnet-4.5
 Type: anthropic
 Model: claude-sonnet-4.5
 API Key: sk-ant-...
 Base URL: (leave blank for default)
 ```
 
+**Perplexity Sonar (Search):**
+```
+Provider ID: sonar-small
+Name: Sonar-Small
+Type: perplexity
+Model: sonar
+API Key: pplx-...
+Base URL: (leave blank for default)
+```
+
 **Mock Provider (Testing):**
 ```
 Provider ID: mock-test
+Name: Mock
 Type: mock
 Model: mock-model
 API Key: (not required)
@@ -90,6 +104,12 @@ API Key: (not required)
 2. Navigate to API Keys
 3. Create new key
 4. Copy and add to THEO
+
+**Perplexity:**
+1. Visit https://www.perplexity.ai/settings/api
+2. Generate new API key
+3. Copy key (starts with `pplx-`)
+4. Add to THEO provider configuration
 
 ### Security Best Practices
 
@@ -352,4 +372,199 @@ anthropic-haiku: 10%
 
 ---
 
-**Last Updated**: December 29, 2025
+---
+
+## 🔍 Perplexity Search Integration
+
+### Overview
+
+Perplexity AI provides real-time web search capabilities with citations, making it ideal for queries requiring current information, facts, and research.
+
+### Features
+
+**Real-Time Web Search:**
+- Access to current information beyond training data cutoff
+- UK-focused search results (configurable via `country: "GB"` parameter)
+- Web-grounded responses with verifiable sources
+
+**Citation System:**
+- Inline citations displayed as clickable badges (e.g., `caa`, `motorglide`)
+- Collapsible "Sources" section with full URLs
+- Grey badge styling (monospace font, no underline)
+- Opens source websites in new tabs
+
+**Search Mode:**
+- Clean, objective queries without user context injection
+- No system prompt pollution for unbiased results
+- Automatic regional bias for UK-relevant content
+
+### Usage
+
+**Automatic Search Detection:**
+
+THEO automatically routes to Perplexity when detecting search keywords:
+
+```
+User: "Search: How to learn to fly"
+→ Routes to Perplexity provider
+→ Returns UK-focused results with citations
+```
+
+**Search Keywords:**
+- `search for`, `search the web for`, `search online for`
+- `look up`, `find information about`
+- `latest news about`, `recent news on`
+- `current information about`, `up to date information`
+- `search:` or `search ` at start of message
+
+**Manual Selection:**
+
+Force search routing via provider dropdown:
+```
+[Provider: Sonar-Small] ▼
+"What are the requirements for a private pilot licence?"
+```
+
+### Citation Display
+
+**In-Text Citations:**
+
+Citation numbers are replaced with clickable domain badges:
+
+```
+Before: "You need a Class 1 medical[1]"
+After:  "You need a Class 1 medical caa"
+         ↑ grey badge, clickable, opens caa.co.uk
+```
+
+**Sources Section:**
+
+Collapsible section below response:
+```
+🔗 Sources (5)
+[1] CAA
+    caa.co.uk
+[2] ACRONAVIATIONACADEMY
+    acronaviationacademy.com
+[3] WISE
+    wise.com
+```
+
+### Configuration
+
+**Provider Settings:**
+```
+Name: Sonar-Small
+Type: perplexity
+Model: sonar (or llama-3.1-sonar-small-128k-online)
+Search Mode: enabled (default)
+Country: GB (UK search bias)
+```
+
+**Available Models:**
+- `llama-3.1-sonar-small-128k-online` - Fast, cost-effective
+- `llama-3.1-sonar-medium-128k-online` - Balanced
+- `llama-3.1-sonar-large-128k-online` - Most capable
+- `llama-3.1-sonar-huge-128k-online` - Highest quality
+
+**Model Shorthand:**
+
+You can use shorthand in the Model field:
+- `sonar` → defaults to sonar-small
+- Full model names for specific versions
+
+### Cost Optimization
+
+**Perplexity Pricing (Approximate):**
+- Sonar Small: $0.001 - $0.005 per search
+- Sonar Large: $0.01 - $0.03 per search
+
+**When to Use:**
+- Current events and news
+- Factual research requiring citations
+- Technical documentation lookups
+- Travel and local information
+- Regulatory and compliance questions
+
+**When to Avoid:**
+- Creative writing
+- Code generation
+- General conversation
+- Historical analysis (within LLM training data)
+
+### Regional Search
+
+**UK Search Bias:**
+
+All Perplexity searches are configured with `country: "GB"` to prioritize:
+- UK websites and sources
+- UK laws and regulations
+- UK-specific information (NHS, HMRC, CAA, etc.)
+- British English spellings and terminology
+
+**Example:**
+```
+Query: "health insurance requirements"
+UK Bias: Returns NHS, UK private insurance info
+US Bias: Would return US health insurance systems
+```
+
+### Technical Details
+
+**Backend Implementation:**
+- File: `backend/providers/perplexity.py`
+- Streaming support: Yes
+- Citation extraction: Automatic from API response
+- Token tracking: Input/output tokens recorded
+
+**Frontend Display:**
+- Citation replacement in `renderMarkdown()` function
+- DOM manipulation after markdown parsing
+- CSS: Grey badges with monospace font
+- Links open in new window with `target="_blank"`
+
+**Intent Classification:**
+- File: `backend/core/intent_classifier.py`
+- Confidence: 0.90 for strong search keywords
+- Confidence: 0.70 for question patterns
+- Routes to `search` intent → Perplexity provider
+
+### Risk Assessment
+
+**Data Location:** United States
+**Risk Level:** MEDIUM
+**Suitable for OFFICIAL:** Yes (with considerations)
+
+**Notes:**
+- Data processed in US data centers
+- Queries and responses leave UK jurisdiction
+- Real-time web search may access public sources
+- Review data protection policies for sensitive searches
+
+**Recommendation:**
+- Suitable for OFFICIAL-level searches
+- Avoid personal identifiable information in queries
+- Use for factual, public information research
+- Review citations before relying on results
+
+### Troubleshooting
+
+**Citations Not Appearing:**
+- Verify `search_mode: true` in provider config
+- Check metadata includes `citations` array
+- Refresh browser cache (Cmd+Shift+R)
+- Verify frontend served latest version
+
+**UK Results Not Showing:**
+- Confirm `country: "GB"` in provider payload
+- Check Perplexity API documentation for changes
+- May need to explicitly mention "UK" in query
+
+**Footer Showing Wrong Name:**
+- Verify `Name` field in provider settings
+- Should show "Sonar-Small" not "sonar"
+- Check `provider_name` in response metadata
+
+---
+
+**Last Updated**: January 7, 2026

@@ -210,7 +210,67 @@ Current migrations in `run_migrations.py`:
 
 ## 🚀 Recent Major Features
 
-### 1. Streaming TTS (Issue #268) - January 3, 2026 ⚡
+### 1. Perplexity Search Integration (Issue #317) - January 7, 2026 🔍
+
+Real-time web search with citations, UK-focused results, and intelligent inline citation display.
+
+**Features:**
+- **Web Search Provider**: Perplexity AI Sonar models with real-time web access
+- **Citation System**: Inline clickable badges (e.g., `caa`, `motorglide`) replacing citation numbers
+- **UK Regional Bias**: Automatic `country: "GB"` parameter for UK-focused results
+- **Collapsible Sources**: "🔗 Sources (N)" section with full URLs and domain titles
+- **Search Intent Detection**: Automatic routing based on keywords ("search for", "latest news", etc.)
+- **Clean Queries**: No system prompt injection in search mode for objective results
+
+**Implementation Details:**
+- **Backend**: `backend/providers/perplexity.py` - Full provider with streaming support
+- **Citation Extraction**: Automatic from API response in both streaming and non-streaming modes
+- **Intent Classification**: `backend/core/intent_classifier.py` - 0.90 confidence for search keywords
+- **Frontend Rendering**: DOM manipulation after markdown parsing to replace `[1]` → `domain` badges
+- **CSS Styling**: Grey background (#e5e7eb), monospace font, no underline, no blue links
+
+**Citation Display Flow:**
+1. Perplexity API returns response with `citations` array of URLs
+2. Backend extracts citations from streaming chunks or direct response
+3. Router includes citations in `metadata` field of response
+4. Frontend `renderMarkdown()` function processes text after markdown parsing
+5. Citation numbers `[1]`, `[2]` replaced with clickable domain badges
+6. Sources section rendered below message with collapsible details
+
+**Key Files:**
+- `backend/providers/perplexity.py` - Provider implementation (318 lines)
+- `backend/migrations/028_add_perplexity_support.py` - Migration script
+- `backend/tests/providers/test_perplexity.py` - 28 provider tests
+- `backend/tests/core/test_intent_classifier_search.py` - 26 intent tests
+- `frontend/src/components/Chat.svelte` - Citation rendering and CSS
+- `backend/core/router.py` - Metadata inclusion for citations
+- `backend/routes/message_routes.py` - Streaming metadata passthrough
+
+**Configuration:**
+```python
+# Provider config
+{
+    "id": "sonar-small",
+    "name": "Sonar-Small",  # Displayed in footer
+    "type": "perplexity",
+    "model": "sonar",  # or full model name
+    "search_mode": True,  # Default
+    "api_key": "pplx-...",
+}
+```
+
+**Test Coverage:**
+- 28 provider tests (instantiation, chat, streaming, search, auth)
+- 26 intent classification tests (keywords, questions, patterns)
+- 5 memory/CRUD tests
+- Total: 934 tests passing ✅
+
+**Risk Assessment:**
+- Data Location: United States
+- Risk Level: MEDIUM
+- Suitable for OFFICIAL: Yes (with data protection considerations)
+
+### 2. Streaming TTS (Issue #268) - January 3, 2026 ⚡
 Implemented streaming audio playback for Text-to-Speech, reducing audio latency from 25+ seconds to 2-3 seconds (10x improvement).
 
 **Changes:**
