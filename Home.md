@@ -47,6 +47,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Database Backups]] - S3 backup and restore
 
 ### Security & Compliance
+- [[User Management System]] - Multi-user support with role-based access control (NEW)
 - [[Authentication]] - Login, sessions, and password management
 - [[Security Best Practices]] - Hardening THEO for production
 - [[Privacy]] - Data storage and privacy considerations

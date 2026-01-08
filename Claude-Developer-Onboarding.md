@@ -882,6 +882,113 @@ CREATE TABLE api_keys (
 - Last used timestamp updated on each use
 - Create/delete only via session token (not API key)
 
+
+### User Management System (Issue #219)
+
+**What Changed**: Added comprehensive multi-user support with role-based access control and complete data isolation.
+
+**Key Files**:
+- `backend/routes/user_management_routes.py` - User CRUD endpoints (admin only)
+- `backend/routes/auth_routes.py` - Login, logout, password change
+- `backend/routes/memory_routes.py` - Updated with `@require_auth` decorator
+- `backend/auth/password.py` - Password hashing, validation, session management
+- `backend/migrations/029_add_user_name_email.py` - User profile fields
+- `frontend/src/routes/Login.svelte` - Login UI
+- `frontend/src/routes/UserManagement.svelte` - Admin user management UI
+
+**Database**:
+```sql
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    name TEXT,                    -- Added in Migration 029
+    email TEXT,                   -- Added in Migration 029
+    is_admin BOOLEAN DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE auth_sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+);
+```
+
+**Authentication Flow**:
+1. User submits credentials to `/api/auth/login`
+2. Password validated against bcrypt hash
+3. Session token generated (UUID) and stored with expiration
+4. Token returned to frontend, stored in localStorage
+5. All protected routes check `Authorization: Bearer <token>` header
+6. `@require_auth` decorator validates token and sets `request.current_user`
+
+**Data Isolation**:
+All user data is scoped via `user_id` foreign keys:
+- Memories (facts, preferences, goals, context)
+- Chat sessions and turns
+- API keys
+- Intents and routing preferences
+- Feature providers (M365, WHOOP credentials)
+- System settings and mode configurations
+- Proactive notification settings
+- Session folders and routines
+
+**Password Security**:
+- Bcrypt hashing with automatic salt
+- Strength requirements:
+  - Minimum 8 characters
+  - At least one uppercase letter
+  - At least one lowercase letter
+  - At least one digit
+  - At least one special character
+- Change password requires current password verification
+
+**User Roles**:
+- **Admin**: Full access including user management page
+- **Standard User**: Access to own data only, cannot manage users
+
+**Test User Cleanup**:
+Automatic cleanup removes test users on deployment:
+- Located in `backend/db_backup.py` → `cleanup_test_users_silent()`
+- Runs after migrations during app startup
+- Removes users matching: `testuser_*`, `testuser`, `voicetest_user`
+- Safely handles missing tables for backwards compatibility
+- Cleans up all related data (sessions, API keys, memories, etc.)
+
+**Important Patterns**:
+```python
+# Protected route with authentication
+@memory_bp.route("/memories", methods=["GET"])
+@require_auth(lambda: MemoryStore(Config.DATABASE_URL))
+def list_memories():
+    user_id = request.current_user['id']
+    memories = memory.list_memories(user_id)
+    return jsonify(memories)
+
+# Admin-only route
+@user_mgmt_bp.route("/users", methods=["GET"])
+@require_auth(lambda: MemoryStore(Config.DATABASE_URL))
+def list_users():
+    if not request.current_user.get('is_admin'):
+        return jsonify({'error': 'Admin access required'}), 403
+    # ... admin logic
+```
+
+**Testing**:
+- All 1170 tests passing (100% success rate)
+- 18 memory route tests updated with auth fixtures
+- 13 voice route tests updated with auth fixtures  
+- Password strength validation tests
+- User CRUD operation tests
+
+**Migration Path**:
+- Existing installations: Default user (ID: 1) is admin
+- New installations: Default admin created automatically
+- Migration 029 adds name/email columns without breaking changes
+
+
 ### Context-Aware Planning
 
 **What Changed**: Planning service with weather, traffic, calendar enrichment.
