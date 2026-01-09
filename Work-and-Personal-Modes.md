@@ -42,6 +42,19 @@ POST /api/mode
 
 Designed for professional tasks and productivity.
 
+### IP-Based Access Control
+
+Work Mode supports network-level access restrictions to ensure only authorized locations can access work content:
+
+- **Admin-controlled IP allowlisting** - Configure which IP ranges can access Work Mode
+- **CIDR notation support** - Define IP ranges using industry-standard notation (IPv4 & IPv6)
+- **Personal Mode unaffected** - Restrictions only apply to Work Mode
+- **Transparent feedback** - Users see their current IP and reason for denial
+
+**Configuration:** Settings → System → General Settings → Work Mode IP Restrictions
+
+See [[Work Mode IP Restrictions]] for complete documentation.
+
 ### UK Government OFFICIAL Classification Support
 
 Work Mode is designed to support UK Government OFFICIAL classification requirements:
@@ -56,6 +69,7 @@ Work Mode is designed to support UK Government OFFICIAL classification requireme
 - ✅ **Classification Marking** - Work mode sessions automatically marked as 'OFFICIAL'
 - ✅ **Provider Risk Assessment** - Data location and suitability warnings for each AI provider
 - ✅ **Classification Audit Logging** - Full accountability trail for compliance
+- ✅ **IP-Based Access Control** - Network-level access restrictions for Work Mode
 
 **Compliance Status:** THEO is **100% compliant** with UK Government OFFICIAL classification requirements.
 

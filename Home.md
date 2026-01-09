@@ -48,6 +48,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Security & Compliance
 - [[User Management System]] - Multi-user support with role-based access control (NEW)
+- [[Work Mode IP Restrictions]] - Network-level access control for Work Mode (NEW)
 - [[Authentication]] - Login, sessions, and password management
 - [[Security Best Practices]] - Hardening THEO for production
 - [[Privacy]] - Data storage and privacy considerations
@@ -100,6 +101,7 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - Dual-mode system with separate configurations
 - Work subtabs: Conversation, Code Development, Email Rewrites
 - Mode-specific system prompts and provider preferences
+- **IP-based access control** for Work Mode (admin-configurable)
 - **100% UK Government OFFICIAL classification compliant**
 
 ### Session Folders and Archiving (NEW - v1.1)

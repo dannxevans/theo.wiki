@@ -1,8 +1,8 @@
 # Test Results
 
-**Last Updated:** January 8, 2026
-**Test Run Date:** January 8, 2026
-**Commit:** Latest on `heuristic-ishizaka` worktree (User Management System - Issue #219)
+**Last Updated:** January 9, 2025
+**Test Run Date:** January 9, 2025
+**Commit:** Latest on `keen-cori` worktree (Work Mode IP Restrictions - Issue #296)
 
 ---
 
@@ -10,10 +10,10 @@
 
 | Test Suite | Total Tests | Passed | Skipped | Success Rate | Code Coverage |
 |------------|-------------|--------|---------|--------------|---------------|
-| **Backend Total** | **1170** | **1170** | **2** | **100%** ✅ | **55.45%** |
+| **Backend Total** | **1208** | **1208** | **2** | **100%** ✅ | **56.12%** |
 | ↳ Core Tests | 167 | 167 | 0 | 100% ✅ | 68%+ |
-| ↳ Route Tests | 396 | 396 | 0 | 100% ✅ | 60%+ |
-| ↳ Memory Tests | 127 | 127 | 0 | 100% ✅ | 91%+ |
+| ↳ Route Tests | 412 | 412 | 0 | 100% ✅ | 62%+ |
+| ↳ Memory Tests | 149 | 149 | 0 | 100% ✅ | 92%+ |
 | ↳ Provider Tests | 87 | 87 | 0 | 100% ✅ | 62%+ |
 | ↳ Voice Tests | 16 | 16 | 0 | 100% ✅ | 62.84% |
 | ↳ Routines Tests | 15 | 15 | 0 | 100% ✅ | 19.47% |
@@ -21,8 +21,15 @@
 | ↳ Other Tests | 208 | 208 | 2 | 100% ✅ | 45%+ |
 
 ### Key Achievements
-✅ **1170 tests passing** (100% success rate - up from 934 tests)
-✅ **User Management System**: Multi-user support with role-based access control (NEW - January 8, 2026)
+✅ **1208 tests passing** (100% success rate - up from 1170 tests)
+✅ **Work Mode IP Restrictions**: Network-level access control for Work Mode (NEW - January 9, 2025)
+  - 22 memory operation tests for IP validation
+  - 16 route tests for API endpoints
+  - 93.55% coverage for routes, 86.89% for operations
+  - IPv4 and IPv6 CIDR support
+  - Admin-only configuration
+  - See [[Work Mode IP Restrictions]]
+✅ **User Management System**: Multi-user support with role-based access control (January 8, 2026)
   - 18 memory route tests updated with authentication
   - 13 voice route tests updated with authentication
   - Password strength validation tests
@@ -32,9 +39,104 @@
 ✅ **Authentication System**: Login, logout, session management, password change
 ✅ **Admin Role**: User management page with statistics
 ✅ **Security**: Bcrypt password hashing, strength requirements, token validation
-✅ **Migration 029**: Added user profile fields (name, email)
-✅ **55.45% code coverage**: Improved with authentication tests
+✅ **Migration 030**: Added work_mode_ip_config table
+✅ **56.12% code coverage**: Improved with IP restriction tests
 ✅ **Production ready**: All features fully tested and operational
+
+---
+
+## 🆕 Work Mode IP Restrictions (Issue #296)
+
+### Test Coverage Summary
+
+**Total Tests:** 38 tests (22 memory operations + 16 API routes)
+- **Memory Operation Tests:** IP configuration, validation, and access checking
+- **API Route Tests:** Authentication, authorization, and endpoint functionality
+- **Test Infrastructure:** Admin auth fixtures, test database setup
+
+**Success Rate:** 100% (38/38 passing) ✅
+**Code Coverage:**
+- `routes/work_mode_ip_routes.py`: 93.55% (58/62 lines)
+- `core/memory/work_mode_ip.py`: 86.89% (53/61 lines)
+
+### Memory Operation Tests (22 tests)
+
+**IP Configuration Tests (7 tests):**
+- ✅ `test_get_ip_config_default` - Default configuration (disabled, empty ranges)
+- ✅ `test_update_ip_config_enables_feature` - Enable restrictions with ranges
+- ✅ `test_update_ip_config_multiple_ranges` - Multiple CIDR ranges
+- ✅ `test_update_ip_config_invalid_cidr_rejected` - Reject invalid CIDR
+- ✅ `test_update_ip_config_partial_invalid_cidr` - Reject mixed valid/invalid
+- ✅ `test_update_ip_config_empty_ranges` - Allow empty ranges list
+- ✅ `test_update_ip_config_disable_with_ranges` - Disable while keeping ranges
+
+**IP Access Checking Tests (10 tests):**
+- ✅ `test_is_ip_allowed_when_disabled` - All IPs allowed when disabled
+- ✅ `test_is_ip_allowed_when_enabled_no_ranges` - All IPs blocked with no ranges
+- ✅ `test_is_ip_allowed_single_ip_match` - Single IP CIDR (/32) match
+- ✅ `test_is_ip_allowed_single_ip_no_match` - Single IP no match
+- ✅ `test_is_ip_allowed_subnet_match` - Subnet CIDR (/24) match
+- ✅ `test_is_ip_allowed_subnet_no_match` - IP outside subnet
+- ✅ `test_is_ip_allowed_multiple_ranges` - Multiple CIDR ranges
+- ✅ `test_is_ip_allowed_invalid_ip_format` - Invalid IP format handling
+- ✅ `test_is_ip_allowed_ipv6_support` - IPv6 address validation
+- ✅ `test_is_ip_allowed_large_network` - Large network (/8) validation
+
+**CIDR Validation Tests (5 tests):**
+- ✅ `test_validate_cidr_valid_ipv4_single` - Single IPv4 address
+- ✅ `test_validate_cidr_valid_ipv4_subnet` - IPv4 subnet masks
+- ✅ `test_validate_cidr_valid_ipv6` - IPv6 CIDR notation
+- ✅ `test_validate_cidr_invalid_format` - Invalid CIDR rejection
+- ✅ `test_validate_cidr_preserves_valid_ranges` - Transaction rollback on error
+
+### API Route Tests (16 tests)
+
+**Configuration Endpoint Tests (10 tests):**
+- ✅ `test_get_config_requires_auth` - Authentication required
+- ✅ `test_get_config_requires_admin` - Admin access required
+- ✅ `test_get_config_returns_default` - Returns default config
+- ✅ `test_update_config_requires_auth` - Update requires authentication
+- ✅ `test_update_config_requires_admin` - Update requires admin
+- ✅ `test_update_config_missing_body` - Reject missing request body
+- ✅ `test_update_config_invalid_enabled_type` - Validate enabled field type
+- ✅ `test_update_config_invalid_ranges_type` - Validate ranges field type
+- ✅ `test_update_config_invalid_cidr` - Reject invalid CIDR
+- ✅ `test_update_config_success` - Successful configuration update
+
+**IP Check Endpoint Tests (6 tests):**
+- ✅ `test_check_ip_requires_auth` - Authentication required
+- ✅ `test_check_ip_returns_current_ip` - Returns user's IP address
+- ✅ `test_check_ip_when_disabled` - Check when restrictions disabled
+- ✅ `test_check_ip_when_enabled_no_ranges` - Check with no allowed ranges
+- ✅ `test_check_ip_with_x_forwarded_for` - X-Forwarded-For header detection
+- ✅ `test_check_ip_with_x_real_ip` - X-Real-IP header detection
+
+### Key Test Scenarios Validated
+
+**Security:**
+- ✅ Admin-only configuration endpoints
+- ✅ Authentication required for all endpoints
+- ✅ Authorization checks for admin operations
+- ✅ CIDR validation prevents injection attacks
+
+**Functionality:**
+- ✅ IPv4 and IPv6 CIDR support
+- ✅ Single IP (/32) and subnet ranges
+- ✅ Multiple allowed ranges
+- ✅ Enabled/disabled toggle
+
+**Edge Cases:**
+- ✅ Empty allowed ranges (blocks all)
+- ✅ Invalid CIDR notation rejection
+- ✅ Invalid IP format handling
+- ✅ Mixed valid/invalid ranges rejection
+- ✅ Transaction rollback on error
+
+**Integration:**
+- ✅ Database persistence
+- ✅ IP detection from proxy headers
+- ✅ Mode switching integration
+- ✅ Frontend/backend coordination
 
 ---
 

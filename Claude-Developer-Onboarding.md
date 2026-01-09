@@ -107,6 +107,15 @@ All user_id values are normalized to integers using `normalize_user_id()` from `
 - created_at: datetime
 ```
 
+**`work_mode_ip_config`** (Migration 030)
+```python
+- id: Integer (PK, autoincrement)
+- enabled: Boolean (default: False)
+- allowed_ranges: Text (JSON array of CIDR strings)
+- created_at: datetime
+- updated_at: datetime
+```
+
 ### Migration System
 
 **Important**: SQLAlchemy's `create_all()` handles initial table creation (migrations 001-008).
@@ -122,6 +131,12 @@ Current migrations in `run_migrations.py`:
 - Migrated all "local" string values to user_id=1 (admin user)
 - Automatic backup, transaction-based, with integrity checks
 - Introduced `normalize_user_id()` utility for backwards compatibility
+
+**Migration 030 (January 2025)**: Work Mode IP Restrictions
+- Added `work_mode_ip_config` table for IP-based access control
+- Supports CIDR notation for IPv4 and IPv6 ranges
+- Admin-only configuration, Personal Mode unaffected
+- See [[Work Mode IP Restrictions]] for details
 
 ---
 
