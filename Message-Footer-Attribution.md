@@ -106,7 +106,100 @@ return {
 
 **Displayed Footer**: `Sonnet-4.5 · Anthropic · Summarise Calendar`
 
-### Method 3: Special Providers
+### Method 3: Action Router with LLM Processing
+
+For action integrations that fetch external data and process it through the lightweight LLM (Plex, WHOOP, etc.):
+
+**Backend** (`core/actions/plex_handlers.py`):
+```python
+# Fetch data from external service
+items = plex_client.get_recently_watched(limit=5)
+
+# Format data into summary
+formatted_data = _format_recently_watched(items)
+
+# Process through lightweight LLM
+llm_result = self._process_with_llm(formatted_data, user_id)
+
+# Build metadata
+metadata = {
+    "item_count": len(items),
+    "service": "Plex",
+    "sub_task": "Recently watched"
+}
+
+# Add LLM provider info from result
+if llm_result.get("provider_name"):
+    metadata["llm_provider_name"] = llm_result["provider_name"]
+if llm_result.get("model"):
+    metadata["llm_model"] = llm_result["model"]
+
+return {
+    "text": llm_result["text"],
+    "provider": "action_router",  # Special provider for action integrations
+    "model": None,
+    "task_type": "plex",  # Lowercase service identifier
+    "metadata": metadata
+}
+```
+
+**`_process_with_llm()` Helper**:
+```python
+def _process_with_llm(self, raw_data: str, user_id: int) -> Dict:
+    """Process raw data through lightweight LLM."""
+    result = route_request({
+        "text": prompt,
+        "user_id": user_id,
+        "force_intent": "system",  # Routes to lightweight LLM
+        "memory": self.memory
+    })
+
+    # Extract provider name from metadata (NOT the provider ID!)
+    provider_name = None
+    if result.get("metadata"):
+        provider_name = result["metadata"].get("provider_name")
+
+    return {
+        "text": result.get("text", raw_data),
+        "provider_name": provider_name,  # e.g., "Haiku-4.5"
+        "model": result.get("model")
+    }
+```
+
+**Frontend Logic** (`Chat.svelte`):
+```javascript
+// Special handling for action_router responses
+if (provider === "action_router") {
+  if (taskType === "plex") {
+    const processingModel = metadata?.llm_provider_name || "Sonnet-4.5";
+    const service = metadata?.service || "Plex";
+    const subTask = metadata?.sub_task || "Media";
+    return `${processingModel} · ${service} · ${subTask}`;
+  }
+
+  if (taskType === "whoop") {
+    const processingModel = metadata?.llm_provider_name || "Sonnet-4.5";
+    return `${processingModel} · WHOOP · Live Data`;
+  }
+
+  return null; // Other action_router responses don't show footer
+}
+```
+
+**Displayed Footers**:
+- `Haiku-4.5 · Plex · Recently watched`
+- `Sonnet-4.5 · Plex · On deck`
+- `GPT-4o · Plex · Currently playing`
+- `Haiku-4.5 · WHOOP · Live Data`
+
+**Key Points**:
+- `provider: "action_router"` signals special action integration handling
+- `task_type` must be lowercase to match frontend conditionals
+- `metadata.llm_provider_name` contains the friendly LLM name
+- `metadata.service` and `metadata.sub_task` provide service-specific details
+- Extract `provider_name` from `result["metadata"]["provider_name"]`, NOT `result["provider"]`
+
+### Method 4: Special Providers
 
 Some responses use specialized providers:
 

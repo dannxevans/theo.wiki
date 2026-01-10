@@ -1,8 +1,8 @@
 # Test Results
 
-**Last Updated:** January 9, 2025
-**Test Run Date:** January 9, 2025
-**Commit:** Latest on `keen-cori` worktree (Work Mode IP Restrictions - Issue #296)
+**Last Updated:** January 10, 2026
+**Test Run Date:** January 10, 2026
+**Commit:** Latest on `loving-rubin` worktree (Plex Integration - Issue #340)
 
 ---
 
@@ -10,19 +10,28 @@
 
 | Test Suite | Total Tests | Passed | Skipped | Success Rate | Code Coverage |
 |------------|-------------|--------|---------|--------------|---------------|
-| **Backend Total** | **1208** | **1208** | **2** | **100%** ✅ | **56.12%** |
-| ↳ Core Tests | 167 | 167 | 0 | 100% ✅ | 68%+ |
-| ↳ Route Tests | 412 | 412 | 0 | 100% ✅ | 62%+ |
-| ↳ Memory Tests | 149 | 149 | 0 | 100% ✅ | 92%+ |
+| **Backend Total** | **1289** | **1289** | **2** | **100%** ✅ | **57.00%** |
+| ↳ Core Tests | 183 | 183 | 0 | 100% ✅ | 68%+ |
+| ↳ Route Tests | 430 | 430 | 0 | 100% ✅ | 63%+ |
+| ↳ Memory Tests | 163 | 163 | 0 | 100% ✅ | 93%+ |
 | ↳ Provider Tests | 87 | 87 | 0 | 100% ✅ | 62%+ |
 | ↳ Voice Tests | 16 | 16 | 0 | 100% ✅ | 62.84% |
-| ↳ Routines Tests | 15 | 15 | 0 | 100% ✅ | 19.47% |
+| ↳ Routines Tests | 17 | 17 | 0 | 100% ✅ | 85.04% |
 | ↳ Integration Tests | 154 | 154 | 0 | 100% ✅ | 45%+ |
-| ↳ Other Tests | 208 | 208 | 2 | 100% ✅ | 45%+ |
+| ↳ Other Tests | 239 | 239 | 2 | 100% ✅ | 45%+ |
 
 ### Key Achievements
-✅ **1208 tests passing** (100% success rate - up from 1170 tests)
-✅ **Work Mode IP Restrictions**: Network-level access control for Work Mode (NEW - January 9, 2025)
+✅ **1289 tests passing** (100% success rate - up from 1208 tests)
+✅ **Plex Media Server Integration**: Conversational queries for media library, viewing history, and playback (NEW - January 10, 2026)
+  - 14 Plex action handler tests (86.99% coverage)
+  - 14 Plex memory operation tests (98.39% coverage)
+  - 18 Plex API route tests
+  - 2 Plex routine integration tests
+  - Recently watched, on deck, and currently playing queries
+  - Natural language processing via lightweight LLM
+  - Routines integration for automated briefings
+  - See [[Plex Integration]]
+✅ **Work Mode IP Restrictions**: Network-level access control for Work Mode (January 9, 2026)
   - 22 memory operation tests for IP validation
   - 16 route tests for API endpoints
   - 93.55% coverage for routes, 86.89% for operations
@@ -39,9 +48,146 @@
 ✅ **Authentication System**: Login, logout, session management, password change
 ✅ **Admin Role**: User management page with statistics
 ✅ **Security**: Bcrypt password hashing, strength requirements, token validation
-✅ **Migration 030**: Added work_mode_ip_config table
-✅ **56.12% code coverage**: Improved with IP restriction tests
+✅ **Migration 031**: Added Plex integration tables (credentials, settings, tracking)
+✅ **57.00% code coverage**: Improved with Plex integration tests
 ✅ **Production ready**: All features fully tested and operational
+
+---
+
+## 🆕 Plex Media Server Integration (Issue #340)
+
+### Test Coverage Summary
+
+**Total Tests:** 48 tests (14 handlers + 14 memory + 18 routes + 2 routines)
+- **Action Handler Tests:** Query routing, data processing, LLM integration
+- **Memory Operation Tests:** Credentials, settings, notification tracking
+- **API Route Tests:** OAuth flow, status checks, library queries
+- **Routine Tests:** Integration with automated workflows
+
+**Success Rate:** 100% (48/48 passing) ✅
+**Code Coverage:**
+- `core/actions/plex_handlers.py`: 86.99% (127/146 lines)
+- `core/memory/plex.py`: 98.39% (61/62 lines)
+- `services/plex_client.py`: 72.79% (107/147 lines)
+
+### Plex Action Handler Tests (14 tests)
+
+**File:** `tests/core/actions/test_plex_handlers.py`
+
+**Routing Tests (4 tests):**
+- ✅ `test_handle_plex_not_connected` - Handles disconnected state gracefully
+- ✅ `test_handle_plex_routes_to_recently_watched` - Routes "what was i watching" queries
+- ✅ `test_handle_plex_routes_to_on_deck` - Routes "what should i watch" queries
+- ✅ `test_handle_plex_routes_to_currently_playing` - Routes "what am i watching" queries
+
+**Recently Watched Tests (5 tests):**
+- ✅ `test_handle_get_recently_watched_success` - Successfully retrieves and processes data
+- ✅ `test_handle_get_recently_watched_no_credentials` - Handles missing credentials
+- ✅ `test_handle_get_recently_watched_invalid_credentials` - Handles invalid credentials
+- ✅ `test_handle_get_recently_watched_no_items` - Handles empty viewing history
+- ✅ `test_handle_get_recently_watched_client_error` - Handles API errors gracefully
+
+**On Deck Tests (1 test):**
+- ✅ `test_handle_get_on_deck_success` - Successfully retrieves recommendations
+
+**Currently Playing Tests (1 test):**
+- ✅ `test_handle_get_currently_playing_success` - Successfully retrieves active sessions
+
+**LLM Processing Tests (3 tests):**
+- ✅ `test_process_with_llm_success` - Successfully processes through lightweight LLM
+- ✅ `test_process_with_llm_no_metadata` - Handles missing metadata gracefully
+- ✅ `test_process_with_llm_error_fallback` - Falls back to raw data on LLM errors
+
+### Plex Memory Tests (14 tests)
+
+**File:** `tests/core/memory/test_plex_memory.py`
+
+**Credential Tests (5 tests):**
+- ✅ `test_store_plex_credentials` - Stores OAuth tokens and server info
+- ✅ `test_get_plex_credentials_not_found` - Returns None for missing credentials
+- ✅ `test_update_plex_credentials` - Updates existing credentials
+- ✅ `test_invalidate_plex_credentials` - Marks credentials as invalid
+- ✅ `test_delete_plex_credentials` - Removes credentials from database
+
+**Settings Tests (4 tests):**
+- ✅ `test_get_plex_settings_default` - Returns default settings for new users
+- ✅ `test_update_plex_settings` - Updates notification preferences
+- ✅ `test_update_plex_settings_partial` - Partially updates settings
+- ✅ `test_delete_plex_settings` - Removes user settings
+
+**Notification Tracking Tests (5 tests):**
+- ✅ `test_is_plex_item_notified_false` - Returns False for new items
+- ✅ `test_track_plex_notification` - Tracks sent notifications
+- ✅ `test_track_plex_notification_duplicate` - Prevents duplicate notifications
+- ✅ `test_cleanup_old_plex_tracking` - Cleans up old tracking records
+- ✅ `test_delete_all_plex_tracking` - Removes all tracking for user
+
+### Plex API Route Tests (18 tests)
+
+**File:** `tests/routes/test_plex_routes.py`
+
+**Authentication Tests (7 tests):**
+- ✅ `test_start_plex_auth_success` - Initiates OAuth PIN flow
+- ✅ `test_start_plex_auth_unauthorized` - Requires authentication
+- ✅ `test_start_plex_auth_work_mode` - Blocked in Work Mode
+- ✅ `test_start_plex_auth_plex_error` - Handles Plex API errors
+- ✅ `test_poll_plex_auth_pending` - Polls PIN status
+- ✅ `test_poll_plex_auth_authorized` - Completes OAuth flow
+- ✅ `test_poll_plex_auth_invalid_pin` - Handles invalid PINs
+- ✅ `test_poll_plex_auth_expired_pin` - Handles expired PINs
+
+**Status Tests (4 tests):**
+- ✅ `test_get_plex_status_connected` - Returns connection status
+- ✅ `test_get_plex_status_disconnected` - Shows not connected state
+- ✅ `test_get_plex_status_work_mode` - Allowed in Work Mode
+- ✅ `test_disconnect_plex` - Disconnects Plex account
+
+**Settings Tests (3 tests):**
+- ✅ `test_get_plex_settings` - Retrieves user settings
+- ✅ `test_update_plex_settings` - Updates notification preferences
+- ✅ `test_update_plex_settings_invalid_frequency` - Validates frequency values
+
+**Library Tests (4 tests):**
+- ✅ `test_get_recently_watched` - Retrieves viewing history
+- ✅ `test_get_recently_watched_not_connected` - Handles disconnected state
+- ✅ `test_get_on_deck` - Retrieves continue watching queue
+- ✅ `test_get_currently_playing` - Retrieves active sessions
+
+### Plex Routine Tests (2 tests)
+
+**File:** `tests/core/routines/test_executor.py`
+
+- ✅ `test_execute_plex_recently_watched_action` - Verifies Plex recently watched in routines
+- ✅ `test_execute_plex_on_deck_action` - Verifies Plex on deck in routines
+
+### Features Tested
+
+**Conversational Queries:**
+- ✅ "What was I watching?" → Recently watched
+- ✅ "What should I watch next?" → On deck recommendations
+- ✅ "What am I watching now?" → Currently playing sessions
+- ✅ Natural language responses via lightweight LLM
+- ✅ Proper footer attribution (AI Provider · Plex · Action)
+
+**Error Handling:**
+- ✅ Account not connected
+- ✅ Invalid credentials
+- ✅ Network errors
+- ✅ Empty results
+- ✅ LLM processing failures with fallback
+
+**Routines Integration:**
+- ✅ `plex_recently_watched` action type
+- ✅ `plex_on_deck` action type
+- ✅ Action routing through intent system
+- ✅ Frontend dropdown options
+
+**Lightweight LLM Processing:**
+- ✅ Routes through "system" intent
+- ✅ Extracts friendly provider name (e.g., "Haiku-4.5")
+- ✅ Formats raw data into conversational responses
+- ✅ Includes metadata for footer display
+- ✅ Graceful fallback on errors
 
 ---
 
