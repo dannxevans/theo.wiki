@@ -23,6 +23,8 @@ backend/
 ├── app.py                    # Flask application entry point
 ├── core/
 │   ├── router.py            # Provider routing & selection logic
+│   ├── intent_reasoning.py  # AI-powered intent classification (NEW)
+│   ├── intent_classifier.py # Fallback keyword-based classification
 │   ├── user_utils.py        # User ID normalization utilities
 │   ├── ai_providers/        # Provider implementations
 │   └── memory/              # Database operations (delegation pattern)
@@ -69,6 +71,24 @@ All user_id values are normalized to integers using `normalize_user_id()` from `
 - Handles None → defaults to user_id=1
 - Handles string integers → converts to int
 - Provides backwards compatibility during migration
+
+#### 5. **AI-Powered Intent Reasoning Layer** (NEW - January 2026)
+LLM-powered intent classification with conversation context awareness:
+- Uses system provider (lightweight LLM) for fast, cost-effective reasoning
+- Analyzes messages in context of up to 6 recent conversation turns
+- Extracts rich entities (locations, datetimes, people, activities, items)
+- Generates service signals for orchestration
+- Distinguishes between queries ("what should I watch?") and statements ("I'll watch Fallout")
+- Falls back to keyword classification if LLM unavailable
+- Stores reasoning traces in `intent_reasoning_traces` table for debugging
+
+**Key Flow:**
+```
+User Message → Fetch conversation history → Intent Reasoning Engine
+→ LLM Analysis → Structured JSON → Route to handler
+```
+
+**See:** [[AI-Powered Intent Reasoning Layer]] for complete documentation
 
 ---
 
