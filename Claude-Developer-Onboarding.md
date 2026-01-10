@@ -499,7 +499,89 @@ a little extra time to be safe.
 via Grok-4 · xAI · Summarise calendar
 ```
 
-### 3. Fallback Provider Support (Migration 009)
+### 3. Plex Media Server Integration (Migration 031 - January 2026)
+
+**Purpose:** Natural language queries for Plex library, viewing history, and playback.
+
+**How it Works:**
+1. User asks Plex-related question (e.g., "What was I watching?")
+2. Intent classifier detects Plex keywords (confidence: 0.90)
+3. PlexHandlers fetches data from Plex Media Server API
+4. Raw data processed through lightweight LLM for conversational summary
+5. Response includes proper footer attribution
+
+**Implementation Pattern (Action Router + LLM):**
+```python
+# 1. Fetch data from external service
+items = plex_client.get_recently_watched(limit=5)
+
+# 2. Format data into summary
+formatted_data = _format_recently_watched(items)
+
+# 3. Process through lightweight LLM
+llm_result = self._process_with_llm(formatted_data, user_id)
+
+# 4. Build metadata with service info
+metadata = {
+    "item_count": len(items),
+    "service": "Plex",
+    "sub_task": "Recently watched",
+    "llm_provider_name": llm_result["provider_name"]  # e.g., "Haiku-4.5"
+}
+
+# 5. Return with action_router provider
+return {
+    "text": llm_result["text"],
+    "provider": "action_router",  # Special handling
+    "task_type": "plex",  # Lowercase for frontend matching
+    "metadata": metadata
+}
+```
+
+**Key Files:**
+- `backend/core/actions/plex_handlers.py` - Query routing, data processing, LLM integration
+- `backend/services/plex_client.py` - Plex Media Server API client
+- `backend/auth/plex_oauth.py` - OAuth PIN flow with Plex.tv
+- `backend/core/memory/plex.py` - Credentials, settings, notification tracking
+- `backend/core/intent_classifier.py` - Plex keyword detection
+- `frontend/src/components/Chat.svelte` - Special footer formatting for action_router
+- `frontend/src/components/settings/PlexSettings.svelte` - OAuth connection UI
+
+**Database Schema:**
+- `plex_credentials` - OAuth tokens, server URL, validation status
+- `plex_settings` - Notification preferences, quiet hours
+- `plex_notification_tracking` - Deduplication for proactive notifications
+
+**Example Queries:**
+- "What was I watching?" → Recently watched (last 5 items)
+- "What should I watch next?" → On deck recommendations
+- "What am I watching now?" → Currently playing sessions
+
+**Example Output:**
+```
+You've been watching The Office Season 1 and Inception recently.
+
+via Haiku-4.5 · Plex · Recently watched
+```
+
+**Footer Pattern:**
+- Extract `provider_name` from `result["metadata"]["provider_name"]` (NOT `result["provider"]`)
+- Use `provider: "action_router"` to signal special handling
+- Frontend checks `taskType === "plex"` for custom formatting
+- Format: `{AI Provider} · {Service} · {Action}`
+
+**Routines Integration:**
+- `plex_recently_watched` - Check viewing history
+- `plex_on_deck` - Get watch recommendations
+
+**Test Coverage:** 48 tests (86.99% handlers, 98.39% memory)
+- See `tests/core/actions/test_plex_handlers.py`
+- See `tests/core/memory/test_plex_memory.py`
+- See `tests/routes/test_plex_routes.py`
+
+**Related Documentation:** [[Plex Integration]], [[Message Footer Attribution]]
+
+### 4. Fallback Provider Support (Migration 009)
 - Users can configure a fallback provider per intent
 - Router automatically switches to fallback when primary is unhealthy
 - UI: Primary + Fallback dropdowns in Routing Settings
