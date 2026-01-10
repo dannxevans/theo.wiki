@@ -22,6 +22,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
 - [[WHOOP Integration]] - Fitness tracker for sleep, recovery, and workout insights (NEW)
+- [[Web Fetch Integration]] - Secure web content fetching with intelligent caching (NEW - January 2026)
 - [[Proactive Notifications]] - Calendar and email awareness with background monitoring
 - [[Voice Features]] - Text-to-Speech and Speech-to-Text
 - [[OpenWeather Integration]] - Real-time weather data with location resolution (NEW)
@@ -157,6 +158,17 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 - **OAuth 2.0**: Per-user credentials with automatic token refresh
 - **Duration Fallbacks**: Multi-level extraction strategy for robust data handling
 
+### Web Fetch Integration (NEW - January 2026)
+- **HTTPS-Only Fetching**: Secure web content retrieval with SSL verification
+- **Content Extraction**: Intelligent HTML parsing removes scripts, navigation, and ads
+- **Multi-URL Support**: Fetch and process multiple URLs in a single request
+- **Smart Caching**: 1-hour TTL cache per user reduces redundant requests
+- **Rate Limiting**: 50 requests per hour per user prevents abuse
+- **SSRF Protection**: Blocks private IP ranges (10.x, 192.168.x, 127.x, 169.254.x, localhost)
+- **Content Size Limits**: Maximum 5MB per page prevents memory exhaustion
+- **LLM Summarization**: Automatic content summarization using system intent
+- **Usage Logging**: All requests tracked for analytics and monitoring
+
 ### Action Confirmations
 - Two-step approval workflow for external actions
 - UI approval widgets for calendar and email operations
@@ -221,6 +233,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: January 6, 2026
+**Last Updated**: January 10, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.

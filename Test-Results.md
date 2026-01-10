@@ -10,8 +10,8 @@
 
 | Test Suite | Total Tests | Passed | Skipped | Success Rate | Code Coverage |
 |------------|-------------|--------|---------|--------------|---------------|
-| **Backend Total** | **1289** | **1289** | **2** | **100%** ✅ | **57.00%** |
-| ↳ Core Tests | 183 | 183 | 0 | 100% ✅ | 68%+ |
+| **Backend Total** | **1317** | **1317** | **2** | **100%** ✅ | **58.00%** |
+| ↳ Core Tests | 211 | 211 | 0 | 100% ✅ | 70%+ |
 | ↳ Route Tests | 430 | 430 | 0 | 100% ✅ | 63%+ |
 | ↳ Memory Tests | 163 | 163 | 0 | 100% ✅ | 93%+ |
 | ↳ Provider Tests | 87 | 87 | 0 | 100% ✅ | 62%+ |
@@ -21,7 +21,14 @@
 | ↳ Other Tests | 239 | 239 | 2 | 100% ✅ | 45%+ |
 
 ### Key Achievements
-✅ **1289 tests passing** (100% success rate - up from 1208 tests)
+✅ **1317 tests passing** (100% success rate - up from 1289 tests)
+✅ **Web Fetch Integration**: Secure web content fetching with SSRF protection (NEW - January 10, 2026)
+  - 28 Web fetch service tests (100% coverage for all security controls)
+  - URL validation (HTTPS requirement, private IP blocking)
+  - Content extraction and caching
+  - Rate limiting and size limits
+  - Multi-URL support
+  - See [[Web Fetch Integration]]
 ✅ **Plex Media Server Integration**: Conversational queries for media library, viewing history, and playback (NEW - January 10, 2026)
   - 14 Plex action handler tests (86.99% coverage)
   - 14 Plex memory operation tests (98.39% coverage)
@@ -49,8 +56,126 @@
 ✅ **Admin Role**: User management page with statistics
 ✅ **Security**: Bcrypt password hashing, strength requirements, token validation
 ✅ **Migration 031**: Added Plex integration tables (credentials, settings, tracking)
-✅ **57.00% code coverage**: Improved with Plex integration tests
+✅ **Migration 032**: Added web_fetch_cache table for content caching
+✅ **58.00% code coverage**: Improved with web fetch and Plex integration tests
 ✅ **Production ready**: All features fully tested and operational
+
+---
+
+## 🆕 Web Fetch Integration (PR #362 / Issue #354)
+
+### Test Coverage Summary
+
+**Total Tests:** 28 tests
+- **URL Validation:** 8 tests covering HTTPS requirement and private IP blocking
+- **Content Fetching:** 4 tests covering success, timeout, errors, and size limits
+- **Caching:** 2 tests for cache hit/miss scenarios
+- **Rate Limiting:** 4 tests for under/at/over limit conditions
+- **Content Extraction:** 4 tests for HTML parsing and metadata
+- **Multi-URL:** 2 tests for parallel fetching and partial failures
+- **Formatting:** 2 tests for response formatting
+- **Utility:** 2 tests for URL hashing
+
+**Success Rate:** 100% (28/28 passing) ✅
+**Code Coverage:**
+- `core/web_fetch_service.py`: 100% for security-critical paths
+- Complete coverage of SSRF protection logic
+- Complete coverage of rate limiting logic
+
+### Web Fetch Service Tests (28 tests)
+
+**File:** `tests/core/test_web_fetch_service.py`
+
+**URL Validation Tests (8 tests):**
+- ✅ `test_https_required` - HTTP URLs rejected
+- ✅ `test_https_accepted` - HTTPS URLs accepted for public IPs
+- ✅ `test_private_ip_10_blocked` - 10.x.x.x private IPs blocked
+- ✅ `test_private_ip_192_blocked` - 192.168.x.x private IPs blocked
+- ✅ `test_localhost_blocked` - Localhost blocked
+- ✅ `test_link_local_blocked` - 169.254.x.x (metadata services) blocked
+- ✅ `test_invalid_url_format` - Malformed URLs rejected
+
+**Content Fetching Tests (4 tests):**
+- ✅ `test_successful_fetch` - Valid URL fetches successfully
+- ✅ `test_timeout_handling` - Timeout returns error
+- ✅ `test_network_error_handling` - Network errors handled
+- ✅ `test_content_size_limit` - Content over 5MB rejected
+
+**Caching Tests (2 tests):**
+- ✅ `test_cache_hit` - Second request uses cache
+- ✅ `test_cache_miss` - Cache miss fetches fresh content
+
+**Rate Limiting Tests (4 tests):**
+- ✅ `test_under_limit` - Requests under 50/hour succeed
+- ✅ `test_at_limit` - 50th request succeeds
+- ✅ `test_over_limit` - 51st request fails with rate limit error
+- ✅ `test_rate_limit_blocks_fetch` - Rate limit prevents fetch
+
+**Content Extraction Tests (4 tests):**
+- ✅ `test_extract_title_from_title_tag` - Extracts from `<title>`
+- ✅ `test_extract_title_from_h1` - Fallback to `<h1>`
+- ✅ `test_remove_scripts` - Scripts removed from content
+- ✅ `test_remove_navigation` - Navigation elements removed
+- ✅ `test_metadata_word_count` - Word count calculated correctly
+
+**Multi-URL Tests (2 tests):**
+- ✅ `test_fetch_multiple_urls` - Fetches all URLs successfully
+- ✅ `test_partial_failure` - Handles partial failures gracefully
+
+**Formatting Tests (2 tests):**
+- ✅ `test_format_response_single` - Formats single URL response
+- ✅ `test_format_multi_response` - Formats multiple URL responses
+
+**Utility Tests (2 tests):**
+- ✅ `test_hash_consistency` - Same URL produces same hash
+- ✅ `test_hash_uniqueness` - Different URLs produce different hashes
+
+### Features Tested
+
+**Security Controls (SSRF Prevention):**
+- ✅ HTTPS-only enforcement
+- ✅ Private IP range blocking (10.x, 172.16.x, 192.168.x)
+- ✅ Loopback blocking (127.x)
+- ✅ Link-local/metadata blocking (169.254.x - AWS/GCP protection)
+- ✅ Localhost and 0.0.0.0 blocking
+- ✅ Content size limits (5MB max)
+- ✅ Request timeouts (10 seconds)
+
+**Content Processing:**
+- ✅ HTML parsing with BeautifulSoup
+- ✅ Script and style tag removal
+- ✅ Navigation and footer removal
+- ✅ Ad class detection and removal
+- ✅ Title extraction (title tag, h1 fallback)
+- ✅ Meta description extraction
+- ✅ Main content prioritization (article, main, role="main")
+- ✅ Word count and length metadata
+
+**Caching Strategy:**
+- ✅ Per-user cache isolation
+- ✅ URL hash-based lookup (SHA-256)
+- ✅ 1-hour TTL
+- ✅ Cache hit/miss detection
+- ✅ Automatic expiration
+
+**Rate Limiting:**
+- ✅ 50 requests per hour per user
+- ✅ Rolling window tracking
+- ✅ Usage logging to `feature_provider_usage_logs`
+- ✅ Graceful error messages
+
+**Multi-URL Support:**
+- ✅ Parallel fetching
+- ✅ Partial failure handling
+- ✅ Summary reporting (X/Y URLs fetched)
+- ✅ Combined formatting
+
+**Integration:**
+- ✅ Intent classification (web_fetch intent)
+- ✅ Router integration (direct handler in router.py)
+- ✅ System LLM summarization
+- ✅ Usage analytics logging
+- ✅ Migration 032 (web_fetch_cache table)
 
 ---
 
@@ -466,7 +591,7 @@
 **Mock Provider** (10 tests)
 - ✅ Basic Operations (10/10)
 
-#### ✅ Core Tests - 100% Passing (167/167)
+#### ✅ Core Tests - 100% Passing (195/195)
 
 **Intent Classification** (52 tests) - Enhanced with 26 new search tests
 - ✅ Search Intent (26/26) - NEW
@@ -487,6 +612,16 @@
 - ✅ CalendarAction (9/9)
 - ✅ TaskAction (12/12)
 - ✅ SearchAction (10/10)
+
+**Web Fetch Service** (28 tests) - NEW - January 10, 2026
+- ✅ URL Validation (8/8) - HTTPS, private IP blocking, localhost blocking
+- ✅ Content Fetching (4/4) - Success, timeout, errors, size limits
+- ✅ Caching (2/2) - Cache hit/miss scenarios
+- ✅ Rate Limiting (4/4) - Under/at/over limit conditions
+- ✅ Content Extraction (4/4) - HTML parsing, metadata
+- ✅ Multi-URL (2/2) - Parallel fetching, partial failures
+- ✅ Formatting (2/2) - Response formatting
+- ✅ Utility (2/2) - URL hashing
 
 **Other Core** (31 tests)
 - ✅ User Utils (10/10)

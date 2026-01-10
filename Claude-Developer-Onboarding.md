@@ -138,6 +138,12 @@ Current migrations in `run_migrations.py`:
 - Admin-only configuration, Personal Mode unaffected
 - See [[Work Mode IP Restrictions]] for details
 
+**Migration 032 (January 2026)**: Web Fetch Cache
+- Added `web_fetch_cache` table for caching web content
+- Per-user caching with 1-hour TTL
+- Indexed on `user_id`, `url_hash`, and `expires_at` for performance
+- See [[Web Fetch Integration]] for details
+
 ---
 
 ## 🔧 Common Development Tasks
@@ -581,7 +587,171 @@ via Haiku-4.5 · Plex · Recently watched
 
 **Related Documentation:** [[Plex Integration]], [[Message Footer Attribution]]
 
-### 4. Fallback Provider Support (Migration 009)
+### 4. Web Fetch Integration (Migration 032 - January 2026)
+
+**Purpose:** Securely fetch and summarize web content with SSRF protection and intelligent caching.
+
+**How it Works:**
+1. User sends message with HTTPS URL (e.g., "https://example.com/article")
+2. Intent classifier detects `web_fetch` intent (confidence: 0.95 with keyword, 0.80 URL only)
+3. Router calls WebFetchService with rate limit and security checks
+4. Service validates URL (HTTPS-only, blocks private IPs)
+5. Checks cache for existing content (1-hour TTL per user)
+6. Fetches and extracts content if cache miss
+7. Processes through system LLM for conversational summary
+8. Returns formatted response to user
+
+**Implementation Pattern (Direct Router Handler):**
+```python
+# In router.py - web_fetch intent handling
+if intent == "web_fetch":
+    from core.web_fetch_service import WebFetchService
+    import re
+
+    # Extract URLs from message
+    url_pattern = r'https?://[^\s<>"{}|\\^`\[\]]+'
+    urls = re.findall(url_pattern, text)
+
+    # Initialize service
+    web_service = WebFetchService(memory)
+
+    # Fetch content (single or multiple URLs)
+    result = web_service.fetch_url(urls[0], user_id)  # Single URL
+    # OR
+    multi_result = web_service.fetch_urls(urls, user_id)  # Multiple URLs
+
+    # Format for LLM
+    formatted_content = web_service.format_response(result["content"], url)
+
+    # Process through system LLM for natural response
+    llm_result = route_request({
+        "text": f"User asked: {text}\n\nFetched content:\n{formatted_content}",
+        "force_intent": "system",  # Use lightweight LLM
+        "memory": memory,
+        "user_id": user_id
+    })
+
+    return {
+        "text": llm_result["text"],
+        "provider": llm_result["provider"],
+        "task_type": "web_fetch",
+        "metadata": {"urls": urls, "cached": result.get("cached", False)}
+    }
+```
+
+**Security Controls (SSRF Prevention):**
+```python
+# Blocked IP ranges
+BLOCKED_IP_RANGES = [
+    '10.0.0.0/8',        # Private networks
+    '172.16.0.0/12',     # Private networks
+    '192.168.0.0/16',    # Private networks
+    '127.0.0.0/8',       # Loopback
+    '169.254.0.0/16',    # Link-local & Cloud metadata (AWS/GCP)
+]
+
+# Domain resolution and IP blocking
+ip = socket.gethostbyname(domain)
+if ip in any_blocked_range:
+    return False, "Access to private network addresses is not allowed."
+
+# HTTPS-only enforcement
+if parsed.scheme != 'https':
+    return False, "Only HTTPS URLs are supported for security reasons."
+```
+
+**Content Extraction (BeautifulSoup):**
+```python
+# Remove unwanted elements
+for tag in ['script', 'style', 'iframe', 'nav', 'footer', 'aside']:
+    element.decompose()
+
+# Extract from main content containers
+for selector in ['article', 'main', '[role="main"]', '.content']:
+    main_content = soup.find(selector)
+
+# Clean and format text
+lines = [line.strip() for line in content_text.split('\n') if line.strip()]
+content_text = '\n'.join(lines)
+```
+
+**Key Files:**
+- `backend/core/web_fetch_service.py` - Core fetching, caching, extraction logic
+- `backend/core/router.py` - Web fetch intent routing (lines 1324-1468)
+- `backend/core/intent_classifier.py` - URL pattern detection (lines 447-465)
+- `backend/migrations/032_add_web_fetch_cache.py` - Cache table creation
+- `backend/scripts/cleanup_web_cache.py` - Expired cache cleanup script
+- `backend/requirements.txt` - beautifulsoup4==4.12.3, lxml==5.1.0
+
+**Database Schema:**
+```sql
+CREATE TABLE web_fetch_cache (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    url TEXT NOT NULL,
+    url_hash TEXT NOT NULL,       -- SHA-256 hash for fast lookup
+    title TEXT,
+    content TEXT NOT NULL,
+    metadata TEXT,                 -- JSON: {word_count, content_length}
+    fetched_at DATETIME NOT NULL,
+    expires_at DATETIME NOT NULL,  -- fetched_at + 1 hour
+    content_hash TEXT,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- Performance indexes
+CREATE INDEX idx_web_fetch_cache_user_id ON web_fetch_cache(user_id);
+CREATE INDEX idx_web_fetch_cache_url_hash ON web_fetch_cache(url_hash);
+CREATE INDEX idx_web_fetch_cache_expires_at ON web_fetch_cache(expires_at);
+```
+
+**Rate Limiting:**
+- 50 requests per hour per user
+- Tracked in `feature_provider_usage_logs` with `provider_type='web_fetch'`
+- Error: "Rate limit exceeded: 50 requests per 1 hour(s)"
+
+**Configuration (web_fetch_service.py):**
+```python
+REQUEST_TIMEOUT = 10                    # seconds
+MAX_CONTENT_SIZE = 5 * 1024 * 1024     # 5MB
+CACHE_TTL_SECONDS = 3600               # 1 hour
+RATE_LIMIT_MAX_REQUESTS = 50
+RATE_LIMIT_WINDOW_HOURS = 1
+```
+
+**Example Queries:**
+- "https://example.com/article" → Fetch and summarize
+- "What does this article say? https://..." → Extract and answer question
+- "Compare: https://site1.com https://site2.com" → Fetch both and compare
+
+**Example Output:**
+```
+The article discusses three main approaches to AI safety: constitutional AI,
+reinforcement learning from human feedback (RLHF), and interpretability research.
+Each method has distinct advantages and limitations...
+
+via GPT-4o-mini · Web Fetch
+```
+
+**Test Coverage:** 28 tests covering:
+- URL validation (HTTPS, private IP blocking, localhost blocking)
+- Content fetching (timeout, network errors, size limits)
+- Caching (hit/miss scenarios)
+- Rate limiting (under/at/over limit)
+- Content extraction (HTML parsing, metadata)
+- Multi-URL support (parallel fetching, partial failures)
+- Response formatting (single/multi-URL)
+
+**Maintenance:**
+Run cache cleanup script daily via cron:
+```bash
+# Crontab entry
+0 2 * * * /usr/bin/python3 /path/to/backend/scripts/cleanup_web_cache.py
+```
+
+**Related Documentation:** [[Web Fetch Integration]], [[Lightweight LLM System Intent]], [[Security Best Practices]]
+
+### 5. Fallback Provider Support (Migration 009)
 - Users can configure a fallback provider per intent
 - Router automatically switches to fallback when primary is unhealthy
 - UI: Primary + Fallback dropdowns in Routing Settings
@@ -591,7 +761,7 @@ via Haiku-4.5 · Plex · Recently watched
 - `backend/core/router.py` - Fallback selection logic
 - `frontend/src/components/settings/RoutingSettings.svelte` - Fallback UI
 
-### 4. Circuit Breaker Cooldown (Migration 010)
+### 6. Circuit Breaker Cooldown (Migration 010)
 - Configurable cooldown period per provider (1-1440 minutes, default: 60)
 - After cooldown, circuit breaker enters "half-open" state and retries
 - Prevents permanent provider blacklisting
@@ -601,7 +771,7 @@ via Haiku-4.5 · Plex · Recently watched
 - `backend/core/router.py` - Half-open state logic
 - `frontend/src/components/settings/AIProvidersSettings.svelte` - Cooldown config
 
-### 5. TTS Text Chunking
+### 7. TTS Text Chunking
 - OpenAI TTS has 4096 character limit
 - Automatically chunks long text at sentence boundaries
 - Concatenates audio chunks seamlessly
@@ -609,7 +779,7 @@ via Haiku-4.5 · Plex · Recently watched
 **Key Files:**
 - `backend/voice/tts_openai.py` - `_chunk_text()` and updated `synthesize()`
 
-### 6. Automatic Database Migrations
+### 8. Automatic Database Migrations
 - Docker entrypoint now runs migrations on startup
 - Skips migrations if database doesn't exist yet
 - Migrations run automatically on AWS ECS deployments
@@ -936,7 +1106,7 @@ Frontend tests were removed as of 2026-01-01 (were causing more issues than valu
 
 ---
 
-**Last Updated**: 2026-01-02
+**Last Updated**: 2026-01-10
 **Maintained by**: Claude Code sessions
 
 ---
