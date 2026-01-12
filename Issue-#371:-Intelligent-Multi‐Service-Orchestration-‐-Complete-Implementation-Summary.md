@@ -4,7 +4,7 @@
 
 **Date**: January 12, 2026
 
-**Branch**: modest-swanson (includes failed phase 4) & Agentic-Ph3 (phase 3 stable)
+**Branch**: [modest-swanson](https://github.com/dannxevans/theo/tree/modest-swanson) (includes failed phase 4) & [Agentic-Ph3](https://github.com/dannxevans/theo/tree/Agentic-Ph3) (phase 3 stable)
 
 **Commits**: 5cca799 → ae795c2
 
@@ -12,10 +12,10 @@
 
 ## References
 
-* Initial Requirements: https://github.com/dannxevans/theo/issues/371
-* Phase 3 Implementation Notes: https://github.com/dannxevans/theo/wiki/%23371-Phase-3:-Orchestration-Intents-%E2%80%90-Implementation-Notes
-* LLM-First Implementation: https://github.com/dannxevans/theo/wiki/%23371:-Intelligent-Multi%E2%80%90Service-Orchestration-%E2%80%90-LLM%E2%80%90First-Implementation
-* Requirements Checklist: https://github.com/dannxevans/theo/wiki/%23371-Requirements-Checklist
+* [Initial Requirements](https://github.com/dannxevans/theo/issues/371)
+* [Phase 3 Implementation Notes](https://github.com/dannxevans/theo/wiki/%23371-Phase-3:-Orchestration-Intents-%E2%80%90-Implementation-Notes)
+* [LLM-First Implementation](https://github.com/dannxevans/theo/wiki/%23371:-Intelligent-Multi%E2%80%90Service-Orchestration-%E2%80%90-LLM%E2%80%90First-Implementation)
+* [Requirements Checklist](https://github.com/dannxevans/theo/wiki/%23371-Requirements-Checklist)
 
 ---
 
