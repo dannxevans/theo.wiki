@@ -12,8 +12,8 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 ### Core Features
 - [[Architecture]] - System design and components
 - [[Multi-Model Routing]] - How THEO routes requests
-- [[AI-Powered Intent Reasoning Layer]] - LLM-powered intent classification with conversation context (NEW - January 2026)
-- [[Intelligent Multi-Service Orchestration]] - Coordinate multiple services for complex queries (NEW - January 2026, Phases 1-4 Complete) ⭐
+- [[AI-Powered Intent Reasoning Layer]] - LLM-powered intent classification with conversation context
+- [[Intelligent Multi-Service Orchestration]] - Coordinate multiple services for complex queries
 - [[Lightweight LLM System Intent]] - Understanding the "system" intent for internal tasks
 - [[Memory System]] - Structured memory and context management
 - [[Work and Personal Modes]] - Dual-mode configuration
@@ -23,19 +23,19 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 
 ### Integrations
 - [[Microsoft 365 Integration]] - Calendar and email management
-- [[WHOOP Integration]] - Fitness tracker for sleep, recovery, and workout insights (NEW)
-- [[Web Fetch Integration]] - Secure web content fetching with intelligent caching (NEW - January 2026)
+- [[WHOOP Integration]] - Fitness tracker for sleep, recovery, and workout insights
+- [[Web Fetch Integration]] - Secure web content fetching with intelligent caching
 - [[Proactive Notifications]] - Calendar and email awareness with background monitoring
 - [[Voice Features]] - Text-to-Speech and Speech-to-Text
-- [[OpenWeather Integration]] - Real-time weather data with location resolution (NEW)
-- [[HERE Routing Integration]] - Traffic estimates, route planning, and geocoding (NEW)
+- [[OpenWeather Integration]] - Real-time weather data with location resolution 
+- [[HERE Routing Integration]] - Traffic estimates, route planning, and geocoding 
 - [[AI Providers]] - Adding and configuring AI providers
 - [[Action Providers]] - External service integrations
 
 ### Development
 - [[API Reference]] - Complete REST API documentation
 - [[Message Footer Attribution]] - How provider/model footers are constructed and displayed
-- [[Debug Console]] - Real-time and historical log viewer for debugging (NEW)
+- [[Debug Console]] - Real-time and historical log viewer for debugging 
 - [[Testing Guide]] - Running and writing tests
 - [[Test Results]] - Current test status and failure analysis
 - [[Contributing]] - How to contribute to THEO
@@ -50,8 +50,8 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Database Backups]] - S3 backup and restore
 
 ### Security & Compliance
-- [[User Management System]] - Multi-user support with role-based access control (NEW)
-- [[Work Mode IP Restrictions]] - Network-level access control for Work Mode (NEW)
+- [[User Management System]] - Multi-user support with role-based access control
+- [[Work Mode IP Restrictions]] - Network-level access control for Work Mode
 - [[Authentication]] - Login, sessions, and password management
 - [[Security Best Practices]] - Hardening THEO for production
 - [[Privacy]] - Data storage and privacy considerations
