@@ -13,6 +13,7 @@ THEO is a self-hosted AI assistant that intelligently routes requests to the mos
 - [[Architecture]] - System design and components
 - [[Multi-Model Routing]] - How THEO routes requests
 - [[AI-Powered Intent Reasoning Layer]] - LLM-powered intent classification with conversation context (NEW - January 2026)
+- [[Intelligent Multi-Service Orchestration]] - Coordinate multiple services for complex queries (NEW - January 2026, Phases 1-4 Complete) ⭐
 - [[Lightweight LLM System Intent]] - Understanding the "system" intent for internal tasks
 - [[Memory System]] - Structured memory and context management
 - [[Work and Personal Modes]] - Dual-mode configuration
@@ -72,7 +73,18 @@ THEO (The Helper Engine Orchestrator) is designed around the philosophy that no 
 
 ## ✨ Key Features
 
-### Multi-Model Orchestration
+### Intelligent Multi-Service Orchestration (NEW - January 2026) ⭐
+- **Phase 1-4 Complete**: Production-ready LLM-first orchestration system
+- **Complex Query Handling**: Coordinate calendar, weather, traffic, and other services automatically
+- **Smart Context Building**: LLM plans service queries → executes in parallel → synthesizes natural response
+- **Action Proposals**: Suggest calendar events, tasks based on orchestrated data
+- **Two-Step Confirmation**: User approval required with interactive UI cards (5-minute expiry)
+- **Multi-Turn Clarification**: Request missing info (e.g., person addresses) → resume orchestration
+- **Smart Location Inference**: Routes from work during work hours based on calendar context
+- **Example**: "Buy groceries at Asda tomorrow" → checks availability → calculates route → proposes event → user approves → event created
+- See [[Intelligent Multi-Service Orchestration]] for complete documentation
+
+### Multi-Model Routing
 - Intelligent routing based on user-defined intents
 - Automatic fallback when providers fail
 - Circuit breaker pattern for provider health
@@ -234,6 +246,6 @@ This project is currently private/experimental. No license has been applied yet.
 
 ---
 
-**Last Updated**: January 10, 2026
+**Last Updated**: January 13, 2026
 
 Navigate using the sidebar or search for specific topics using the search bar above.

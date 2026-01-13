@@ -90,6 +90,39 @@ User Message → Fetch conversation history → Intent Reasoning Engine
 
 **See:** [[AI-Powered Intent Reasoning Layer]] for complete documentation
 
+#### 6. **Intelligent Multi-Service Orchestration** (NEW - January 2026, Phases 1-4 Complete)
+LLM-first orchestration engine that coordinates multiple services to answer complex queries:
+- **Phase 1**: Intent Reasoning determines when orchestration is needed
+- **Phase 2**: LLM plans which services to query → executes queries in parallel
+- **Phase 3**: LLM synthesizes natural language response → proposes actions
+- **Phase 4**: User confirmation UI → action execution via ActionRouter
+
+**Example Flow:**
+```
+"Buy groceries at Asda tomorrow"
+→ Intent: book_appointment, orchestrate: true
+→ Plan: Query calendar (availability) + traffic (route to store)
+→ Execute: Parallel service calls
+→ Synthesize: "You're free after 5:30pm. Asda is 15 min from work."
+→ Propose: Create calendar event "Buy groceries at Asda" at 5:45pm
+→ User approves → Event created via M365
+```
+
+**Key Features:**
+- Multi-turn clarification (e.g., "What is mum's address?" → stores as pinned fact → resumes orchestration)
+- Smart location inference (routes from work during work hours based on calendar)
+- Person address validation and storage
+- Geographic bias (UK-focused geocoding via HERE Maps)
+- Two-step confirmation with expiry (5 minutes default)
+
+**Key Files:**
+- `backend/core/orchestration/orchestrator.py` - Main orchestration engine
+- `backend/core/confirmation_manager.py` - Action confirmation system
+- `frontend/src/components/ConfirmationCard.svelte` - Confirmation UI
+- `backend/migrations/001_add_action_tables.py` - Confirmation table schema
+
+**See:** [[Intelligent Multi-Service Orchestration]] for complete documentation
+
 ---
 
 ## 📊 Database Schema
@@ -125,6 +158,23 @@ User Message → Fetch conversation history → Intent Reasoning Engine
 - password_hash: String
 - is_admin: Boolean
 - created_at: datetime
+```
+
+**`action_confirmations`** (Migration 001 - Orchestration Phase 4)
+```python
+- id: Integer (PK, autoincrement)
+- confirmation_id: String (UUID, unique)
+- user_id: Integer (FK → users.id)
+- session_id: Integer (FK → sessions.id)
+- turn_id: Integer (nullable)
+- intent: String  # book_appointment, create_task, etc.
+- action_data: Text (JSON)  # Full action details
+- confirmation_message: String
+- status: String (default: 'pending')  # pending/approved/rejected/expired
+- created_at: datetime
+- expires_at: datetime  # 5 minutes default
+- responded_at: datetime (nullable)
+- user_response: String (nullable)  # 'approved' or 'rejected'
 ```
 
 **`work_mode_ip_config`** (Migration 030)
